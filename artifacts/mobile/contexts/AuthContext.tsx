@@ -27,7 +27,7 @@ export interface Restaurant {
 
 export function isRestaurantApproved(restaurant: Restaurant | null): boolean {
   if (!restaurant) return false;
-  return ['approved', 'active', 'ativo', 'aprovado'].includes(restaurant.status?.toLowerCase?.() ?? '');
+  return restaurant.status === 'approved';
 }
 
 interface RefreshResult {
