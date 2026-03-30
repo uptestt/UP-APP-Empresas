@@ -338,37 +338,44 @@ export default function OrdersScreen() {
     submittingRef.current = false;
   };
 
+  const statChips = [
+    { value: orders.filter((o) => o.status === 'pending').length, label: 'Novos', color: C.warning, bg: '#FFF7ED' },
+    { value: orders.filter((o) => o.status === 'preparing').length, label: 'Preparo', color: '#7C3AED', bg: '#F5F3FF' },
+    { value: orders.filter((o) => o.status === 'ready').length, label: 'Prontos', color: C.success, bg: '#F0FDF4' },
+    { value: orders.filter((o) => o.status === 'delivering').length, label: 'Entrega', color: C.delivering, bg: '#FFF7ED' },
+  ];
+
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Pedidos</Text>
-        <View style={styles.headerRight}>
-          <View style={[styles.onlineIndicator, { backgroundColor: restaurant?.is_open ? C.success : C.error }]} />
-          <Text style={styles.onlineText}>{restaurant?.is_open ? 'Aberto' : 'Fechado'}</Text>
-        </View>
-      </View>
-
-      {/* Today's earnings — direct from DB */}
-      <View style={styles.earningsCard}>
-        <View style={styles.earningsLeft}>
-          <Text style={styles.earningsLabel}>Ganho Hoje</Text>
-          <Text style={styles.earningsGross}>R$ {earnings.net.toFixed(2)}</Text>
-          <Text style={styles.earningsSub}>{earnings.count} pedido{earnings.count !== 1 ? 's' : ''} confirmado{earnings.count !== 1 ? 's' : ''}</Text>
-        </View>
-      </View>
-
-      <View style={styles.statsRow}>
-        {[
-          { value: orders.filter((o) => o.status === 'pending').length, label: 'Novos', color: C.warning },
-          { value: orders.filter((o) => o.status === 'preparing').length, label: 'Preparo', color: '#7C3AED' },
-          { value: orders.filter((o) => o.status === 'ready').length, label: 'Prontos', color: C.success },
-          { value: orders.filter((o) => o.status === 'delivering').length, label: 'Entrega', color: C.delivering },
-        ].map((stat, i) => (
-          <View key={i} style={styles.statCard}>
-            <Text style={[styles.statValue, { color: stat.color }]}>{stat.value}</Text>
-            <Text style={styles.statLabel}>{stat.label}</Text>
+      {/* ── Compact top bar ── */}
+      <View style={styles.topBar}>
+        {/* Row 1: title + status + earnings */}
+        <View style={styles.topRow}>
+          <Text style={styles.headerTitle}>Pedidos</Text>
+          <View style={styles.topRowRight}>
+            <View style={styles.earningsInline}>
+              <MaterialIcons name="trending-up" size={13} color="rgba(255,255,255,0.8)" />
+              <Text style={styles.earningsInlineValue}>R$ {earnings.net.toFixed(2)}</Text>
+              <Text style={styles.earningsInlineLabel}> hoje</Text>
+            </View>
+            <View style={[styles.statusPill, { backgroundColor: restaurant?.is_open ? 'rgba(34,197,94,0.25)' : 'rgba(239,68,68,0.25)' }]}>
+              <View style={[styles.statusDot, { backgroundColor: restaurant?.is_open ? '#22C55E' : '#EF4444' }]} />
+              <Text style={[styles.statusText, { color: restaurant?.is_open ? '#22C55E' : '#EF4444' }]}>
+                {restaurant?.is_open ? 'Aberto' : 'Fechado'}
+              </Text>
+            </View>
           </View>
-        ))}
+        </View>
+
+        {/* Row 2: stat chips */}
+        <View style={styles.chipsRow}>
+          {statChips.map((s, i) => (
+            <View key={i} style={[styles.chip, { backgroundColor: s.bg }]}>
+              <Text style={[styles.chipValue, { color: s.color }]}>{s.value}</Text>
+              <Text style={[styles.chipLabel, { color: s.color }]}>{s.label}</Text>
+            </View>
+          ))}
+        </View>
       </View>
 
       <FlatList
@@ -421,53 +428,46 @@ export default function OrdersScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: C.bg },
-  header: {
+  topBar: {
+    backgroundColor: C.primary,
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.sm,
+    ...Shadow.sm,
+  },
+  topRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: C.border,
+    marginBottom: 8,
   },
-  headerTitle: { color: C.text, fontSize: FontSize.xl, fontWeight: FontWeight.bold },
-  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  onlineIndicator: { width: 8, height: 8, borderRadius: 4 },
-  onlineText: { color: C.textSecondary, fontSize: FontSize.sm },
-  statsRow: {
+  headerTitle: { color: '#FFFFFF', fontSize: FontSize.xl, fontWeight: FontWeight.bold },
+  topRowRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  earningsInline: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  earningsInlineValue: { color: '#FFFFFF', fontSize: FontSize.sm, fontWeight: FontWeight.bold },
+  earningsInlineLabel: { color: 'rgba(255,255,255,0.7)', fontSize: FontSize.xs },
+  statusPill: {
     flexDirection: 'row',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.md,
-    gap: Spacing.sm,
-  },
-  statCard: {
-    flex: 1,
-    backgroundColor: C.surface,
-    borderRadius: Radius.md,
-    padding: Spacing.sm,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: C.border,
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Radius.full,
   },
-  statValue: { fontSize: FontSize.xl, fontWeight: FontWeight.bold },
-  statLabel: { color: C.textSecondary, fontSize: 11, marginTop: 2 },
-  earningsCard: {
-    backgroundColor: C.primary,
-    marginHorizontal: Spacing.md,
-    marginBottom: Spacing.sm,
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
-    ...Shadow.sm,
+  statusDot: { width: 6, height: 6, borderRadius: 3 },
+  statusText: { fontSize: 11, fontWeight: FontWeight.semibold },
+  chipsRow: { flexDirection: 'row', gap: 6 },
+  chip: {
+    flex: 1,
+    borderRadius: Radius.md,
+    paddingVertical: 6,
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 4,
   },
-  earningsLeft: { justifyContent: 'center' },
-  earningsLabel: { color: 'rgba(255,255,255,0.75)', fontSize: FontSize.xs, fontWeight: FontWeight.medium },
-  earningsGross: { color: '#FFFFFF', fontSize: 22, fontWeight: FontWeight.bold, marginTop: 2 },
-  earningsSub: { color: 'rgba(255,255,255,0.65)', fontSize: FontSize.xs, marginTop: 3 },
-  earningsDivider: { width: 1, backgroundColor: 'rgba(255,255,255,0.25)', alignSelf: 'stretch', marginHorizontal: Spacing.md },
-  earningsRight: { flex: 1, gap: 10 },
-  earningsStat: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  earningsStatLabel: { color: 'rgba(255,255,255,0.7)', fontSize: FontSize.xs },
-  earningsStatVal: { color: '#FFFFFF', fontSize: FontSize.sm, fontWeight: FontWeight.bold },
+  chipValue: { fontSize: FontSize.md, fontWeight: FontWeight.bold },
+  chipLabel: { fontSize: 10, fontWeight: FontWeight.medium },
   list: { padding: Spacing.md, paddingBottom: Spacing.xl },
   orderCard: {
     backgroundColor: C.bg,
