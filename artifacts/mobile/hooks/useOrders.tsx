@@ -44,7 +44,9 @@ export function useOrders(restaurantId?: string) {
             newOrderCallbackRef.current?.(newOrder);
           } else if (payload.eventType === 'UPDATE') {
             const updatedOrder = payload.new as Order;
-            if (updatedOrder.driver_id) {
+            if (updatedOrder.status === 'delivered' || updatedOrder.status === 'cancelled') {
+              setOrders((prev) => prev.filter((o) => o.id !== updatedOrder.id));
+            } else if (updatedOrder.driver_id) {
               fetchDriver(updatedOrder.driver_id).then((driver) => {
                 setOrders((prev) =>
                   sortOrders(prev.map((o) => {
@@ -86,7 +88,7 @@ export function useOrders(restaurantId?: string) {
       updateOrderExtras(orderId, extra).catch(() => {});
     }
     setOrders((prev) => {
-      const next = status === 'cancelled'
+      const next = (status === 'cancelled' || status === 'delivered')
         ? prev.filter((o) => o.id !== orderId)
         : prev.map((o) =>
             o.id === orderId ? { ...o, status: status as Order['status'], ...extra } : o

@@ -238,9 +238,17 @@ function OrderCard({ order, onAction }: { order: Order; onAction: (id: string, s
       )}
 
       {order.status === 'delivering' && (
-        <View style={[styles.readyBadge, { backgroundColor: '#FFF7ED' }]}>
-          <MaterialIcons name="delivery-dining" size={16} color={C.delivering} />
-          <Text style={[styles.readyText, { color: C.delivering }]}>Em entrega</Text>
+        <View style={styles.deliveringRow}>
+          <View style={styles.deliveringBadge}>
+            <MaterialIcons name="delivery-dining" size={16} color={C.delivering} />
+            <Text style={styles.deliveringText}>Em entrega</Text>
+          </View>
+          <Button
+            label="Confirmar Entrega"
+            onPress={() => onAction(order.id, 'delivered')}
+            size="sm"
+            style={styles.confirmBtn}
+          />
         </View>
       )}
 
@@ -294,6 +302,9 @@ export default function OrdersScreen() {
       return;
     }
     await changeStatus(orderId, status);
+    if (status === 'delivered') {
+      loadEarnings();
+    }
   };
 
   const confirmAccept = async () => {
@@ -537,6 +548,30 @@ const styles = StyleSheet.create({
     borderColor: '#FDBA74',
   },
   deliverBannerText: { flex: 1, color: C.delivering, fontSize: FontSize.sm, fontWeight: FontWeight.medium },
+  deliveringRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  deliveringBadge: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#FFF7ED',
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 8,
+  },
+  deliveringText: {
+    color: C.delivering,
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.semibold,
+  },
+  confirmBtn: {
+    backgroundColor: C.success,
+    minWidth: 120,
+  },
   driverBanner: {
     flexDirection: 'row',
     alignItems: 'center',

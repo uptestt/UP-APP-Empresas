@@ -26,7 +26,7 @@ export interface Order {
   id: string;
   restaurant_id: string;
   created_at: string;
-  status: 'pending' | 'accepted' | 'preparing' | 'ready' | 'delivering' | 'cancelled';
+  status: 'pending' | 'accepted' | 'preparing' | 'ready' | 'delivering' | 'delivered' | 'cancelled';
   total: number;
   delivery_fee?: number;
   driver_id?: string;
