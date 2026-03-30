@@ -69,7 +69,17 @@ export default function LoginScreen() {
     }
     setLoading(true);
     setError('');
-    const { error: err } = await signIn(email.trim(), password);
+    let result;
+    try {
+      result = await signIn(email.trim(), password);
+    } catch (e: any) {
+      setLoading(false);
+      setError('Erro inesperado: ' + (e?.message || String(e)));
+      console.error('[Login] Exceção:', e);
+      return;
+    }
+    const { error: err } = result;
+    console.log('[Login] resultado:', err ? 'ERRO: ' + err.message : 'OK');
     setLoading(false);
     if (err) {
       const msg = err.message || '';
