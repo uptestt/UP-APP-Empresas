@@ -13,7 +13,6 @@ import { useRouter } from 'expo-router';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
 import { signUp } from '../services/authService';
-import { supabase } from '../services/supabase';
 import { Spacing, FontSize, FontWeight, Radius } from '../constants/theme';
 
 const L = {
@@ -61,19 +60,27 @@ export default function RegisterScreen() {
       return;
     }
 
-    const { error: regErr } = await supabase.rpc('complete_restaurant_registration', {
-      p_user_id: data.user.id,
-      p_name: name.trim(),
-      p_email: email.trim(),
-      p_phone: phone.trim() || null,
-      p_restaurant_name: restaurantName.trim(),
-      p_description: description.trim() || null,
-      p_address: address.trim() || null,
+    const apiDomain = process.env['EXPO_PUBLIC_DOMAIN'] || '';
+    const apiBase = apiDomain ? `https://${apiDomain}/api` : '/api';
+
+    const regRes = await fetch(`${apiBase}/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        user_id: data.user.id,
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim() || null,
+        restaurant_name: restaurantName.trim(),
+        description: description.trim() || null,
+        address: address.trim() || null,
+      }),
     });
 
     setLoading(false);
-    if (regErr) {
-      setError('Erro ao salvar dados: ' + regErr.message);
+    if (!regRes.ok) {
+      const body = await regRes.json().catch(() => ({}));
+      setError('Erro ao salvar dados: ' + (body.error || regRes.status));
       return;
     }
     setSuccess(true);
