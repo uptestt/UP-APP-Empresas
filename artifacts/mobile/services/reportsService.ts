@@ -36,37 +36,23 @@ export async function fetchAllOrders(restaurantId: string) {
   if (error) { console.error('[Reports] fetchAllOrders error:', error.message); return { data: null, error }; }
   if (!ordersRaw || ordersRaw.length === 0) return { data: [] as ReportOrder[], error: null };
 
-  // 2. Fetch order_items (flat)
+  // 2. Fetch order_items with extras embedded
   const orderIds = ordersRaw.map((o: any) => o.id);
   const { data: itemsRaw } = await supabase
     .from('order_items')
-    .select('*')
+    .select('*, order_item_extras(name, price)')
     .in('order_id', orderIds);
 
   const itemList: any[] = itemsRaw || [];
-  const itemIds = itemList.map((i: any) => i.id);
 
-  // 3. Fetch product names + extras in parallel
-  const [productsRes, extrasRes] = await Promise.all([
-    (() => {
-      const ids = [...new Set(itemList.map((i: any) => i.product_id).filter(Boolean))];
-      return ids.length > 0
-        ? supabase.from('products').select('id, name').in('id', ids)
-        : Promise.resolve({ data: [] as any[] });
-    })(),
-    itemIds.length > 0
-      ? supabase.from('order_item_extras').select('*').in('order_item_id', itemIds)
-      : Promise.resolve({ data: [] as any[] }),
-  ]);
+  // 3. Fetch product names
+  const productIds = [...new Set(itemList.map((i: any) => i.product_id).filter(Boolean))];
+  const { data: productsData } = productIds.length > 0
+    ? await supabase.from('products').select('id, name').in('id', productIds)
+    : { data: [] as any[] };
 
   const productMap: Record<string, string> = {};
-  (productsRes.data || []).forEach((p: any) => { productMap[p.id] = p.name; });
-
-  const extrasMap: Record<string, any[]> = {};
-  (extrasRes.data || []).forEach((ex: any) => {
-    if (!extrasMap[ex.order_item_id]) extrasMap[ex.order_item_id] = [];
-    extrasMap[ex.order_item_id].push(ex);
-  });
+  (productsData || []).forEach((p: any) => { productMap[p.id] = p.name; });
 
   // 4. Build items map
   const itemsMap: Record<string, any[]> = {};
@@ -75,7 +61,7 @@ export async function fetchAllOrders(restaurantId: string) {
     itemsMap[item.order_id].push({
       ...item,
       products: { name: productMap[item.product_id] || 'Produto' },
-      order_item_extras: extrasMap[item.id] || [],
+      order_item_extras: item.order_item_extras || [],
     });
   });
 
