@@ -22,7 +22,7 @@ router.post('/register', async (req, res) => {
   const { error: userErr } = await supabaseAdmin
     .from('users')
     .upsert(
-      { id: user_id, name, email, phone: phone || null, role: 'restaurant_owner', status: 'active' },
+      { id: user_id, name, email, phone: phone || null, role: 'restaurant', status: 'active' },
       { onConflict: 'id' }
     );
 
