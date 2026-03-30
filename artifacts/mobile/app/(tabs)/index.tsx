@@ -352,17 +352,6 @@ export default function OrdersScreen() {
           <Text style={styles.earningsGross}>R$ {earnings.net.toFixed(2)}</Text>
           <Text style={styles.earningsSub}>{earnings.count} pedido{earnings.count !== 1 ? 's' : ''} confirmado{earnings.count !== 1 ? 's' : ''}</Text>
         </View>
-        <View style={styles.earningsDivider} />
-        <View style={styles.earningsRight}>
-          <View style={styles.earningsStat}>
-            <Text style={styles.earningsStatLabel}>Bruto</Text>
-            <Text style={styles.earningsStatVal}>R$ {earnings.foodTotal.toFixed(2)}</Text>
-          </View>
-          <View style={styles.earningsStat}>
-            <Text style={styles.earningsStatLabel}>Comissão ({earnings.commissionPct}%)</Text>
-            <Text style={[styles.earningsStatVal, { color: C.error }]}>−R$ {earnings.commission.toFixed(2)}</Text>
-          </View>
-        </View>
       </View>
 
       <View style={styles.statsRow}>
@@ -460,16 +449,14 @@ const styles = StyleSheet.create({
   statValue: { fontSize: FontSize.xl, fontWeight: FontWeight.bold },
   statLabel: { color: C.textSecondary, fontSize: 11, marginTop: 2 },
   earningsCard: {
-    flexDirection: 'row',
     backgroundColor: C.primary,
     marginHorizontal: Spacing.md,
     marginBottom: Spacing.sm,
     borderRadius: Radius.lg,
     padding: Spacing.md,
-    alignItems: 'center',
     ...Shadow.sm,
   },
-  earningsLeft: { flex: 1.2, justifyContent: 'center' },
+  earningsLeft: { justifyContent: 'center' },
   earningsLabel: { color: 'rgba(255,255,255,0.75)', fontSize: FontSize.xs, fontWeight: FontWeight.medium },
   earningsGross: { color: '#FFFFFF', fontSize: 22, fontWeight: FontWeight.bold, marginTop: 2 },
   earningsSub: { color: 'rgba(255,255,255,0.65)', fontSize: FontSize.xs, marginTop: 3 },
