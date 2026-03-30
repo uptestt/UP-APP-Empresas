@@ -69,7 +69,16 @@ function formatETA(acceptedAt: string, estimatedMinutes: number) {
 function OrderCard({ order, onAction }: { order: Order; onAction: (id: string, status: string, extra?: { accepted_at?: string; estimated_minutes?: number }) => void }) {
   const pulse = useRef(new Animated.Value(1)).current;
   const elapsed = useElapsedTimer(order.accepted_at || order.created_at);
-  const [expanded, setExpanded] = useState(order.status === 'pending');
+  const [expanded, setExpanded] = useState(
+    ['pending', 'accepted', 'preparing', 'ready'].includes(order.status)
+  );
+
+  // Auto-expand whenever the order advances to an actionable status
+  useEffect(() => {
+    if (['pending', 'accepted', 'preparing', 'ready'].includes(order.status)) {
+      setExpanded(true);
+    }
+  }, [order.status]);
 
   useEffect(() => {
     if (order.status === 'pending') {
@@ -252,9 +261,17 @@ function OrderCard({ order, onAction }: { order: Order; onAction: (id: string, s
       )}
 
       {order.status === 'delivering' && (
-        <View style={styles.deliveringBadge}>
-          <MaterialIcons name="delivery-dining" size={16} color={C.delivering} />
-          <Text style={styles.deliveringText}>Entregue ao entregador — aguardando finalização</Text>
+        <View style={{ gap: 8 }}>
+          <View style={styles.deliveringBadge}>
+            <MaterialIcons name="delivery-dining" size={16} color={C.delivering} />
+            <Text style={styles.deliveringText}>Em rota de entrega</Text>
+          </View>
+          <Button
+            label="Confirmar Entrega"
+            onPress={() => onAction(order.id, 'delivered')}
+            size="sm"
+            style={{ backgroundColor: C.success }}
+          />
         </View>
       )}
 
