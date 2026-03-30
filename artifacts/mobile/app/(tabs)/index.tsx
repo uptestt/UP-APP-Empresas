@@ -349,18 +349,14 @@ export default function OrdersScreen() {
       <View style={styles.earningsCard}>
         <View style={styles.earningsLeft}>
           <Text style={styles.earningsLabel}>Ganho Hoje</Text>
-          <Text style={styles.earningsGross}>R$ {earnings.gross.toFixed(2)}</Text>
+          <Text style={styles.earningsGross}>R$ {earnings.net.toFixed(2)}</Text>
           <Text style={styles.earningsSub}>{earnings.count} pedido{earnings.count !== 1 ? 's' : ''} confirmado{earnings.count !== 1 ? 's' : ''}</Text>
         </View>
         <View style={styles.earningsDivider} />
         <View style={styles.earningsRight}>
           <View style={styles.earningsStat}>
-            <Text style={styles.earningsStatLabel}>Líquido</Text>
-            <Text style={[styles.earningsStatVal, { color: C.success }]}>R$ {earnings.net.toFixed(2)}</Text>
-          </View>
-          <View style={styles.earningsStat}>
-            <Text style={styles.earningsStatLabel}>Tx. Entrega</Text>
-            <Text style={styles.earningsStatVal}>R$ {earnings.fees.toFixed(2)}</Text>
+            <Text style={styles.earningsStatLabel}>Total Bruto</Text>
+            <Text style={styles.earningsStatVal}>R$ {earnings.gross.toFixed(2)}</Text>
           </View>
         </View>
       </View>
