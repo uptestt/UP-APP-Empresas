@@ -198,6 +198,10 @@ export default function ProductsScreen() {
           <Text style={styles.title}>Cardápio</Text>
           <Text style={styles.subtitle}>{products.length} {products.length === 1 ? 'item' : 'itens'} cadastrados</Text>
         </View>
+        <Pressable onPress={openAdd} style={styles.addBtn}>
+          <MaterialIcons name="add" size={18} color="#FFFFFF" />
+          <Text style={styles.addBtnText}>Adicionar</Text>
+        </Pressable>
       </View>
 
       <FlatList

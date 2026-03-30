@@ -43,7 +43,6 @@ export default function ProfileScreen() {
   const [form, setForm] = useState({
     name: restaurant?.name || '',
     description: restaurant?.description || '',
-    address: restaurant?.address || '',
     banner_url: restaurant?.banner_url || '',
   });
   const [saving, setSaving] = useState(false);
@@ -63,7 +62,6 @@ export default function ProfileScreen() {
     const { error } = await updateRestaurant(restaurant.id, {
       name: form.name.trim(),
       description: form.description.trim() || undefined,
-      address: form.address.trim() || undefined,
       banner_url: form.banner_url.trim() || undefined,
     });
     setSaving(false);
@@ -92,7 +90,6 @@ export default function ProfileScreen() {
     setForm({
       name: restaurant?.name || '',
       description: restaurant?.description || '',
-      address: restaurant?.address || '',
       banner_url: restaurant?.banner_url || '',
     });
     setEditModalVisible(true);
@@ -197,13 +194,6 @@ export default function ProfileScreen() {
               placeholder="Descreva seu restaurante..."
               multiline
               numberOfLines={3}
-            />
-            <Input
-              label="Endereço"
-              value={form.address}
-              onChangeText={(v) => setForm({ ...form, address: v })}
-              placeholder="Rua, número, bairro"
-              leftIcon="location-on"
             />
             <ImageUploader
               label="Banner do restaurante"
