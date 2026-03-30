@@ -135,6 +135,9 @@ function OrderCard({ order, onAction }: { order: Order; onAction: (id: string, s
         </View>
       )}
 
+      <Text style={{ fontSize: 9, color: '#aaa', marginBottom: 2 }}>
+        [debug: items={order.order_items?.length ?? 'null'} | extras={order.order_items?.reduce((s,i)=>s+(i.order_item_extras?.length??0),0) ?? 0}]
+      </Text>
       {order.order_items && order.order_items.length > 0 ? (
         <View style={styles.itemsSection}>
           {order.order_items.map((item) => (

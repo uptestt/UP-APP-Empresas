@@ -67,10 +67,10 @@ export async function fetchOrders(restaurantId: string) {
 
   const orderIds = ordersRaw.map((o: any) => o.id);
 
-  // 2. Fetch order_items + embedded extras + drivers in parallel
+  // 2. Fetch order_items (flat) + drivers in parallel
   const [itemsRes, driversRes] = await Promise.all([
     orderIds.length > 0
-      ? supabase.from('order_items').select('*, order_item_extras(name, price)').in('order_id', orderIds)
+      ? supabase.from('order_items').select('*').in('order_id', orderIds)
       : Promise.resolve({ data: [] as any[], error: null }),
     (() => {
       const ids = [...new Set(ordersRaw.map((o: any) => o.driver_id).filter(Boolean))];
@@ -80,28 +80,65 @@ export async function fetchOrders(restaurantId: string) {
     })(),
   ]);
 
-  // extras are already embedded in each item via order_item_extras(name, price)
   const items: any[] = itemsRes.data || [];
+  console.log('[fetchOrders] items error:', JSON.stringify(itemsRes.error), '| count:', items.length);
 
-  // 3. Fetch product names
-  const productIds = [...new Set(items.map((i: any) => i.product_id).filter(Boolean))];
-  const { data: productsData } = productIds.length > 0
-    ? await supabase.from('products').select('id, name').in('id', productIds)
-    : { data: [] as any[] };
+  const itemIds = items.map((i: any) => i.id);
+
+  // 3. Fetch product names + extras in parallel (try order_id first, then order_item_id)
+  const [productsRes, extrasByOrderRes, extrasByItemRes] = await Promise.all([
+    (() => {
+      const ids = [...new Set(items.map((i: any) => i.product_id).filter(Boolean))];
+      return ids.length > 0
+        ? supabase.from('products').select('id, name').in('id', ids)
+        : Promise.resolve({ data: [] as any[] });
+    })(),
+    // Strategy A: order_item_extras has order_id column (denormalized)
+    orderIds.length > 0
+      ? supabase.from('order_item_extras').select('*').in('order_id', orderIds)
+      : Promise.resolve({ data: [] as any[], error: null }),
+    // Strategy B: order_item_extras links via order_item_id
+    itemIds.length > 0
+      ? supabase.from('order_item_extras').select('*').in('order_item_id', itemIds)
+      : Promise.resolve({ data: [] as any[], error: null }),
+  ]);
 
   const productMap: Record<string, string> = {};
-  (productsData || []).forEach((p: any) => { productMap[p.id] = p.name; });
+  (productsRes.data || []).forEach((p: any) => { productMap[p.id] = p.name; });
 
-  console.log('[fetchOrders] items:', items.length, '| first item extras:', JSON.stringify(items[0]?.order_item_extras));
+  console.log('[fetchOrders] extrasByOrder:', extrasByOrderRes.data?.length, 'err:', JSON.stringify(extrasByOrderRes.error));
+  console.log('[fetchOrders] extrasByItem:', extrasByItemRes.data?.length, 'err:', JSON.stringify(extrasByItemRes.error));
+
+  // Pick whichever extras query returned data
+  const extrasRaw: any[] = (extrasByItemRes.data && extrasByItemRes.data.length > 0)
+    ? extrasByItemRes.data
+    : (extrasByOrderRes.data || []);
+
+  // Build extras map — key by order_item_id (or item_id) and by order_id as fallback
+  const extrasByItemId: Record<string, any[]> = {};
+  const extrasByOrderId: Record<string, any[]> = {};
+  extrasRaw.forEach((ex: any) => {
+    const itemKey = ex.order_item_id || ex.item_id;
+    if (itemKey) {
+      if (!extrasByItemId[itemKey]) extrasByItemId[itemKey] = [];
+      extrasByItemId[itemKey].push(ex);
+    }
+    const orderKey = ex.order_id;
+    if (orderKey) {
+      if (!extrasByOrderId[orderKey]) extrasByOrderId[orderKey] = [];
+      extrasByOrderId[orderKey].push(ex);
+    }
+  });
 
   // 4. Build items map keyed by order_id
   const itemsMap: Record<string, any[]> = {};
   items.forEach((item: any) => {
     if (!itemsMap[item.order_id]) itemsMap[item.order_id] = [];
+    const itemExtras = extrasByItemId[item.id] || [];
     itemsMap[item.order_id].push({
       ...item,
       products: { name: productMap[item.product_id] || 'Produto' },
-      order_item_extras: item.order_item_extras || [],
+      order_item_extras: itemExtras,
     });
   });
 
