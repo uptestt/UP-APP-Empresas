@@ -50,7 +50,7 @@ export async function fetchOrders(restaurantId: string) {
     .from('orders')
     .select('*, order_items(*, products(name), order_item_extras(name, price))')
     .eq('restaurant_id', restaurantId)
-    .not('status', 'eq', 'cancelled')
+    .not('status', 'in', '("cancelled","delivered")')
     .order('id', { ascending: false });
   return { data: data as Order[] | null, error };
 }
