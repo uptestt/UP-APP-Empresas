@@ -25,6 +25,7 @@ import { Order } from '../../services/ordersService';
 import { fetchTodayEarnings, DailyEarnings } from '../../services/reportsService';
 import { requestNotificationPermission, showNewOrderNotification } from '../../services/notificationService';
 import { orderToastRef } from '../../components/ui/orderToastRef';
+import { useNotificationSound } from '../../hooks/useNotificationSound';
 import { Spacing, FontSize, FontWeight, Radius, Shadow } from '../../constants/theme';
 
 const C = {
@@ -283,6 +284,7 @@ export default function OrdersScreen() {
   const insets = useSafeAreaInsets();
   const { restaurant } = useAuth();
   const { orders, loading, refresh, changeStatus, setNewOrderCallback } = useOrders(restaurant?.id);
+  const { play: playNotificationSound } = useNotificationSound();
 
   const [acceptModal, setAcceptModal] = useState<{ orderId: string } | null>(null);
   const [estMinutes, setEstMinutes] = useState('30');
@@ -303,11 +305,12 @@ export default function OrdersScreen() {
 
   useEffect(() => {
     setNewOrderCallback((newOrder) => {
+      playNotificationSound();
       if (Platform.OS !== 'web') Vibration.vibrate([0, 300, 100, 300]);
       showNewOrderNotification(newOrder.id, newOrder.total);
       orderToastRef.current?.show(newOrder.id, newOrder.total);
     });
-  }, []);
+  }, [playNotificationSound]);
 
   const handleRefresh = useCallback(async () => {
     await Promise.all([refresh(), loadEarnings()]);

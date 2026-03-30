@@ -57,6 +57,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.100.1",
+    "expo-av": "^16.0.8",
     "react-native-url-polyfill": "^3.0.0"
   }
 }
