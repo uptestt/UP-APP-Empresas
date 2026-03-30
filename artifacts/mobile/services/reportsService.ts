@@ -17,9 +17,12 @@ export interface ReportOrder {
 }
 
 export interface DailyEarnings {
-  gross: number;
-  net: number;
-  fees: number;
+  gross: number;      // total paid by client (food + delivery)
+  foodTotal: number;  // gross minus delivery fees
+  commission: number; // platform commission amount
+  net: number;        // what restaurant actually receives
+  fees: number;       // delivery fees
+  commissionPct: number;
   count: number;
 }
 
@@ -78,24 +81,35 @@ export async function fetchTodayEarnings(restaurantId: string): Promise<{ data: 
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
 
-  const { data, error } = await supabase
-    .from('orders')
-    .select('total, delivery_fee, status')
-    .eq('restaurant_id', restaurantId)
-    .in('status', REVENUE_STATUSES)
-    .gte('created_at', todayStart.toISOString());
+  const empty: DailyEarnings = { gross: 0, foodTotal: 0, commission: 0, net: 0, fees: 0, commissionPct: 20, count: 0 };
 
-  if (error) {
-    console.error('[Reports] fetchTodayEarnings error:', error.message);
-    return { data: { gross: 0, net: 0, fees: 0, count: 0 }, error };
+  // Fetch orders + platform commission in parallel
+  const [ordersRes, settingsRes] = await Promise.all([
+    supabase
+      .from('orders')
+      .select('total, delivery_fee, status')
+      .eq('restaurant_id', restaurantId)
+      .in('status', REVENUE_STATUSES)
+      .gte('created_at', todayStart.toISOString()),
+    supabase.from('platform_settings').select('commission_percentage').limit(1),
+  ]);
+
+  if (ordersRes.error) {
+    console.error('[Reports] fetchTodayEarnings error:', ordersRes.error.message);
+    return { data: empty, error: ordersRes.error };
   }
 
-  const rows = (data || []) as { total: number; delivery_fee?: number; status: string }[];
+  const commissionPct = Number((settingsRes.data?.[0] as any)?.commission_percentage ?? 20);
+
+  const rows = (ordersRes.data || []) as { total: number; delivery_fee?: number }[];
   const gross = rows.reduce((s, r) => s + Number(r.total), 0);
   const fees = rows.reduce((s, r) => s + Number(r.delivery_fee || 0), 0);
+  const foodTotal = gross - fees;                         // what client paid for food only
+  const commission = foodTotal * (commissionPct / 100);  // platform cut
+  const net = foodTotal - commission;                     // restaurant's real earnings
 
   return {
-    data: { gross, net: gross - fees, fees, count: rows.length },
+    data: { gross, foodTotal, commission, net, fees, commissionPct, count: rows.length },
     error: null,
   };
 }

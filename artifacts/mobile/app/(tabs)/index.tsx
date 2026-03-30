@@ -287,7 +287,7 @@ export default function OrdersScreen() {
   const [acceptModal, setAcceptModal] = useState<{ orderId: string } | null>(null);
   const [estMinutes, setEstMinutes] = useState('30');
   const submittingRef = useRef(false);
-  const [earnings, setEarnings] = useState<DailyEarnings>({ gross: 0, net: 0, fees: 0, count: 0 });
+  const [earnings, setEarnings] = useState<DailyEarnings>({ gross: 0, foodTotal: 0, commission: 0, net: 0, fees: 0, commissionPct: 20, count: 0 });
 
   const loadEarnings = useCallback(async () => {
     if (!restaurant?.id) return;
@@ -355,8 +355,12 @@ export default function OrdersScreen() {
         <View style={styles.earningsDivider} />
         <View style={styles.earningsRight}>
           <View style={styles.earningsStat}>
-            <Text style={styles.earningsStatLabel}>Total Bruto</Text>
-            <Text style={styles.earningsStatVal}>R$ {earnings.gross.toFixed(2)}</Text>
+            <Text style={styles.earningsStatLabel}>Bruto</Text>
+            <Text style={styles.earningsStatVal}>R$ {earnings.foodTotal.toFixed(2)}</Text>
+          </View>
+          <View style={styles.earningsStat}>
+            <Text style={styles.earningsStatLabel}>Comissão ({earnings.commissionPct}%)</Text>
+            <Text style={[styles.earningsStatVal, { color: C.error }]}>−R$ {earnings.commission.toFixed(2)}</Text>
           </View>
         </View>
       </View>
