@@ -91,6 +91,20 @@ Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used b
 
 Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
 
+### `artifacts/mobile` (`@workspace/mobile`)
+
+UP Empresas — Expo React Native restaurant management app. Connects to a Supabase backend.
+
+- **Screens**: Orders (real-time), Products/Menu, Stories, Reports/Financeiro, Profile
+- **Auth**: Supabase Auth with AsyncStorage session persistence; gated by `contexts/AuthContext.tsx`
+- **Navigation**: expo-router with 5-tab layout; unauthenticated → `/login`; approved → `/(tabs)`; pending approval → `/pending`
+- **Services**: `services/supabase.ts`, `ordersService`, `productsService`, `storiesService`, `reportsService`, `restaurantService`, `extrasService`, `uploadService`, `notificationService`
+- **Components**: `components/ui/` — Button, Input, Badge, OrderToast, ImageUploader
+- **Realtime**: Supabase Realtime channel subscribed for live order updates
+- **Required secrets**: `EXPO_PUBLIC_SUPABASE_URL` (project URL like `https://xxx.supabase.co`) and `EXPO_PUBLIC_SUPABASE_ANON_KEY` (JWT anon key)
+- **env file**: Automatically written to `.env` at startup by the dev script from the Replit secrets
+- `pnpm --filter @workspace/mobile run dev` — start Expo dev server
+
 ### `scripts` (`@workspace/scripts`)
 
 Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.

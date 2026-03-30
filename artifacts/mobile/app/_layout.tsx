@@ -1,29 +1,55 @@
+import React, { useEffect } from 'react';
+import { Stack, useRouter, useSegments } from 'expo-router';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AuthProvider, useAuth, isRestaurantApproved } from '../contexts/AuthContext';
+import { StatusBar } from 'expo-status-bar';
+import { registerPushToken } from '../services/pushTokenService';
 import {
   Inter_400Regular,
   Inter_500Medium,
   Inter_600SemiBold,
   Inter_700Bold,
   useFonts,
-} from "@expo-google-fonts/inter";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Stack } from "expo-router";
-import * as SplashScreen from "expo-splash-screen";
-import React, { useEffect } from "react";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { KeyboardProvider } from "react-native-keyboard-controller";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+} from '@expo-google-fonts/inter';
+import * as SplashScreen from 'expo-splash-screen';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { ErrorBoundary } from "@/components/ErrorBoundary";
-
-// Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
 
-const queryClient = new QueryClient();
+function RootNavigator() {
+  const { session, profile, restaurant, loading } = useAuth();
+  const segments = useSegments();
+  const router = useRouter();
 
-function RootLayoutNav() {
+  useEffect(() => {
+    if (session?.user?.id) {
+      registerPushToken(session.user.id);
+    }
+  }, [session?.user?.id]);
+
+  useEffect(() => {
+    if (loading) return;
+
+    const inTabs = segments[0] === '(tabs)';
+    const inAuth = segments[0] === 'login' || segments[0] === 'register';
+    const inPending = segments[0] === 'pending';
+
+    if (!session) {
+      if (!inAuth) router.replace('/login');
+    } else if (isRestaurantApproved(restaurant)) {
+      if (!inTabs) router.replace('/(tabs)');
+    } else {
+      if (!inPending) router.replace('/pending');
+    }
+  }, [loading, session, profile, restaurant]);
+
   return (
-    <Stack screenOptions={{ headerBackTitle: "Back" }}>
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="index" />
+      <Stack.Screen name="login" />
+      <Stack.Screen name="register" />
+      <Stack.Screen name="pending" />
+      <Stack.Screen name="(tabs)" />
     </Stack>
   );
 }
@@ -45,16 +71,13 @@ export default function RootLayout() {
   if (!fontsLoaded && !fontError) return null;
 
   return (
-    <SafeAreaProvider>
-      <ErrorBoundary>
-        <QueryClientProvider client={queryClient}>
-          <GestureHandlerRootView>
-            <KeyboardProvider>
-              <RootLayoutNav />
-            </KeyboardProvider>
-          </GestureHandlerRootView>
-        </QueryClientProvider>
-      </ErrorBoundary>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <AuthProvider>
+          <StatusBar style="dark" />
+          <RootNavigator />
+        </AuthProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
