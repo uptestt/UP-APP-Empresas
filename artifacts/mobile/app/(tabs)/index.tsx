@@ -12,6 +12,8 @@ import {
   Modal,
   TextInput,
   KeyboardAvoidingView,
+  Keyboard,
+  TouchableWithoutFeedback,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -284,6 +286,7 @@ export default function OrdersScreen() {
 
   const [acceptModal, setAcceptModal] = useState<{ orderId: string } | null>(null);
   const [estMinutes, setEstMinutes] = useState('30');
+  const submittingRef = useRef(false);
   const [earnings, setEarnings] = useState<DailyEarnings>({ gross: 0, net: 0, fees: 0, count: 0 });
 
   const loadEarnings = useCallback(async () => {
@@ -320,13 +323,16 @@ export default function OrdersScreen() {
   };
 
   const confirmAccept = async () => {
-    if (!acceptModal) return;
+    if (!acceptModal || submittingRef.current) return;
+    submittingRef.current = true;
+    const orderId = acceptModal.orderId;
     const mins = parseInt(estMinutes) || 30;
-    await changeStatus(acceptModal.orderId, 'accepted', {
+    setAcceptModal(null); // close modal immediately
+    await changeStatus(orderId, 'accepted', {
       accepted_at: new Date().toISOString(),
       estimated_minutes: mins,
     });
-    setAcceptModal(null);
+    submittingRef.current = false;
   };
 
   return (
@@ -392,24 +398,30 @@ export default function OrdersScreen() {
       />
 
       <Modal visible={!!acceptModal} transparent animationType="fade" onRequestClose={() => setAcceptModal(null)}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalOverlay}>
-          <View style={styles.modalBox}>
-            <Text style={styles.modalTitle}>Aceitar Pedido</Text>
-            <Text style={styles.modalSub}>Tempo estimado de entrega (minutos)</Text>
-            <TextInput
-              style={styles.modalInput}
-              value={estMinutes}
-              onChangeText={(v) => setEstMinutes(v.replace(/[^0-9]/g, ''))}
-              keyboardType="numeric"
-              maxLength={3}
-              autoFocus
-            />
-            <View style={styles.modalActions}>
-              <Button label="Cancelar" onPress={() => setAcceptModal(null)} variant="outline" size="sm" style={styles.flex1} />
-              <Button label="Aceitar" onPress={confirmAccept} size="sm" style={styles.flex1} />
-            </View>
-          </View>
-        </KeyboardAvoidingView>
+        <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalOverlay}>
+            <TouchableWithoutFeedback>
+              <View style={styles.modalBox}>
+                <Text style={styles.modalTitle}>Aceitar Pedido</Text>
+                <Text style={styles.modalSub}>Tempo estimado de entrega (minutos)</Text>
+                <TextInput
+                  style={styles.modalInput}
+                  value={estMinutes}
+                  onChangeText={(v) => setEstMinutes(v.replace(/[^0-9]/g, ''))}
+                  keyboardType="numeric"
+                  returnKeyType="done"
+                  maxLength={3}
+                  autoFocus
+                  onSubmitEditing={confirmAccept}
+                />
+                <View style={styles.modalActions}>
+                  <Button label="Cancelar" onPress={() => setAcceptModal(null)} variant="outline" size="sm" style={styles.flex1} />
+                  <Button label="Aceitar" onPress={() => { Keyboard.dismiss(); confirmAccept(); }} size="sm" style={styles.flex1} />
+                </View>
+              </View>
+            </TouchableWithoutFeedback>
+          </KeyboardAvoidingView>
+        </TouchableWithoutFeedback>
       </Modal>
     </View>
   );

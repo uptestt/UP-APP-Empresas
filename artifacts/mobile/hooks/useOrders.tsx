@@ -82,11 +82,7 @@ export function useOrders(restaurantId?: string) {
   }, [restaurantId]);
 
   const changeStatus = useCallback(async (orderId: string, status: string, extra?: { accepted_at?: string; estimated_minutes?: number }) => {
-    const { error } = await updateOrderStatus(orderId, status);
-    if (error) return;
-    if (extra) {
-      updateOrderExtras(orderId, extra).catch(() => {});
-    }
+    // Optimistic update — move local state immediately so the UI doesn't block
     setOrders((prev) => {
       const next = (status === 'cancelled' || status === 'delivered')
         ? prev.filter((o) => o.id !== orderId)
@@ -95,6 +91,17 @@ export function useOrders(restaurantId?: string) {
           );
       return sortOrders(next);
     });
+
+    // Persist to server in the background
+    const { error } = await updateOrderStatus(orderId, status);
+    if (error) {
+      console.error('[changeStatus] updateOrderStatus failed:', JSON.stringify(error));
+    }
+    if (extra) {
+      updateOrderExtras(orderId, extra).catch((e) => {
+        console.error('[changeStatus] updateOrderExtras failed:', e);
+      });
+    }
   }, []);
 
   const setNewOrderCallback = useCallback((cb: (order: Order) => void) => {
