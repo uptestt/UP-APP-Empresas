@@ -359,23 +359,29 @@ export default function OrdersScreen() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       {/* ── Orange header ── */}
       <View style={styles.topBar}>
+        {/* Row 1: title + status */}
         <View style={styles.topRow}>
-          <View>
-            <Text style={styles.headerTitle}>Pedidos</Text>
-            <Text style={styles.headerSub}>{restaurant?.name ?? ''}</Text>
+          <Text style={styles.headerTitle}>Pedidos</Text>
+          <View style={[styles.statusPill, { backgroundColor: restaurant?.is_open ? 'rgba(34,197,94,0.25)' : 'rgba(239,68,68,0.25)' }]}>
+            <View style={[styles.statusDot, { backgroundColor: restaurant?.is_open ? '#22C55E' : '#EF4444' }]} />
+            <Text style={[styles.statusText, { color: restaurant?.is_open ? '#22C55E' : '#EF4444' }]}>
+              {restaurant?.is_open ? 'Aberto' : 'Fechado'}
+            </Text>
           </View>
-          <View style={styles.topRowRight}>
-            <View style={styles.earningsInline}>
-              <MaterialIcons name="trending-up" size={13} color="rgba(255,255,255,0.8)" />
-              <Text style={styles.earningsInlineValue}>R$ {earnings.net.toFixed(2)}</Text>
-              <Text style={styles.earningsInlineLabel}> hoje</Text>
+        </View>
+
+        {/* Row 2: earnings highlight */}
+        <View style={styles.earningsCard}>
+          <View style={styles.earningsCardLeft}>
+            <MaterialIcons name="trending-up" size={20} color="rgba(255,255,255,0.9)" />
+            <View>
+              <Text style={styles.earningsCardLabel}>Ganhos hoje</Text>
+              <Text style={styles.earningsCardValue}>R$ {earnings.net.toFixed(2)}</Text>
             </View>
-            <View style={[styles.statusPill, { backgroundColor: restaurant?.is_open ? 'rgba(34,197,94,0.25)' : 'rgba(239,68,68,0.25)' }]}>
-              <View style={[styles.statusDot, { backgroundColor: restaurant?.is_open ? '#22C55E' : '#EF4444' }]} />
-              <Text style={[styles.statusText, { color: restaurant?.is_open ? '#22C55E' : '#EF4444' }]}>
-                {restaurant?.is_open ? 'Aberto' : 'Fechado'}
-              </Text>
-            </View>
+          </View>
+          <View style={styles.earningsCardRight}>
+            <Text style={styles.earningsCardMeta}>{earnings.count} pedido{earnings.count !== 1 ? 's' : ''}</Text>
+            <Text style={styles.earningsCardComm}>-{earnings.commissionPct}% comissão</Text>
           </View>
         </View>
       </View>
@@ -458,6 +464,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.sm,
     paddingBottom: Spacing.md,
+    gap: 12,
     ...Shadow.sm,
   },
   topRow: {
@@ -466,11 +473,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   headerTitle: { color: '#FFFFFF', fontSize: FontSize.xl, fontWeight: FontWeight.bold },
-  headerSub: { color: 'rgba(255,255,255,0.65)', fontSize: FontSize.xs, marginTop: 1 },
   topRowRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  earningsInline: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  earningsInlineValue: { color: '#FFFFFF', fontSize: FontSize.sm, fontWeight: FontWeight.bold },
-  earningsInlineLabel: { color: 'rgba(255,255,255,0.7)', fontSize: FontSize.xs },
+  earningsCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: 'rgba(0,0,0,0.15)',
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 10,
+  },
+  earningsCardLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  earningsCardLabel: { color: 'rgba(255,255,255,0.75)', fontSize: FontSize.xs, fontWeight: FontWeight.medium },
+  earningsCardValue: { color: '#FFFFFF', fontSize: FontSize.xxl, fontWeight: FontWeight.bold, marginTop: 1 },
+  earningsCardRight: { alignItems: 'flex-end', gap: 2 },
+  earningsCardMeta: { color: 'rgba(255,255,255,0.9)', fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
+  earningsCardComm: { color: 'rgba(255,255,255,0.55)', fontSize: FontSize.xs },
   statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
