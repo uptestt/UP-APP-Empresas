@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { ProductExtra } from './extrasService';
 
 export interface Product {
   id: string;
@@ -10,12 +11,13 @@ export interface Product {
   category?: string;
   active: boolean;
   created_at?: string;
+  product_extras?: ProductExtra[];
 }
 
 export async function fetchProducts(restaurantId: string) {
   const { data, error } = await supabase
     .from('products')
-    .select('*')
+    .select('*, product_extras(id, name, price)')
     .eq('restaurant_id', restaurantId)
     .order('id', { ascending: true });
   return { data: data as Product[] | null, error };

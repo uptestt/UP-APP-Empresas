@@ -145,6 +145,7 @@ export default function ProductsScreen() {
 
     setSaving(false);
     setModalVisible(false);
+    refresh();
   };
 
   const handleAddExtra = async () => {
@@ -233,6 +234,25 @@ export default function ProductsScreen() {
               {item.description ? (
                 <Text style={styles.productDesc} numberOfLines={2}>{item.description}</Text>
               ) : null}
+
+              {item.product_extras && item.product_extras.length > 0 && (
+                <View style={styles.extrasPreview}>
+                  <Text style={styles.extrasPreviewTitle}>
+                    <MaterialIcons name="add-circle-outline" size={11} color={C.primary} />{' '}
+                    Adicionais ({item.product_extras.length})
+                  </Text>
+                  {item.product_extras.slice(0, 3).map((ex) => (
+                    <View key={ex.id} style={styles.extrasPreviewRow}>
+                      <Text style={styles.extrasPreviewName} numberOfLines={1}>{ex.name}</Text>
+                      <Text style={styles.extrasPreviewPrice}>+R$ {Number(ex.price).toFixed(2)}</Text>
+                    </View>
+                  ))}
+                  {item.product_extras.length > 3 && (
+                    <Text style={styles.extrasPreviewMore}>+{item.product_extras.length - 3} mais</Text>
+                  )}
+                </View>
+              )}
+
               <View style={styles.productPriceRow}>
                 <Text style={styles.productPrice}>R$ {Number(item.price).toFixed(2)}</Text>
                 {item.category ? (
@@ -280,7 +300,7 @@ export default function ProductsScreen() {
         >
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>{editingProduct ? 'Editar Produto' : 'Novo Produto'}</Text>
-            <Pressable onPress={() => setModalVisible(false)} hitSlop={8}>
+            <Pressable onPress={() => { setModalVisible(false); refresh(); }} hitSlop={8}>
               <MaterialIcons name="close" size={24} color={C.text} />
             </Pressable>
           </View>
@@ -521,6 +541,42 @@ const styles = StyleSheet.create({
   },
   unavailableBadgeText: { color: C.error, fontSize: 10, fontWeight: FontWeight.semibold },
   productDesc: { color: C.textMuted, fontSize: FontSize.xs, marginTop: 2, lineHeight: 18 },
+  extrasPreview: {
+    marginTop: 6,
+    backgroundColor: C.primary + '0D',
+    borderRadius: Radius.sm,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    gap: 2,
+  },
+  extrasPreviewTitle: {
+    color: C.primary,
+    fontSize: 10,
+    fontWeight: FontWeight.bold,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+    marginBottom: 3,
+  },
+  extrasPreviewRow: {
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
+  },
+  extrasPreviewName: {
+    flex: 1,
+    color: C.textSecondary,
+    fontSize: 11,
+  },
+  extrasPreviewPrice: {
+    color: C.primary,
+    fontSize: 11,
+    fontWeight: FontWeight.semibold,
+  },
+  extrasPreviewMore: {
+    color: C.textMuted,
+    fontSize: 10,
+    marginTop: 2,
+  },
   productPrice: { color: C.primary, fontSize: FontSize.md, fontWeight: FontWeight.bold },
   productActions: { alignItems: 'center', gap: 10 },
   iconBtn: {
