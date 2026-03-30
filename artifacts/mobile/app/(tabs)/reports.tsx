@@ -37,10 +37,11 @@ const STATUS_LABEL: Record<string, { label: string; color: string; bg: string }>
   preparing:  { label: 'Preparando', color: '#6D28D9', bg: '#EDE9FE' },
   ready:      { label: 'Pronto',     color: '#166534', bg: '#DCFCE7' },
   delivering: { label: 'Em Entrega', color: '#C2410C', bg: '#FFF7ED' },
+  delivered:  { label: 'Entregue',   color: '#166534', bg: '#DCFCE7' },
   cancelled:  { label: 'Cancelado',  color: '#991B1B', bg: '#FEE2E2' },
 };
 
-const REVENUE_STATUSES = ['accepted', 'preparing', 'ready', 'delivering'];
+const REVENUE_STATUSES = ['accepted', 'preparing', 'ready', 'delivering', 'delivered'];
 
 type Period = 'today' | 'week' | 'month' | 'all';
 const PERIOD_TABS: { key: Period; label: string }[] = [
@@ -96,7 +97,7 @@ export default function ReportsScreen() {
   const [orders, setOrders] = useState<ReportOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedOrder, setSelectedOrder] = useState<ReportOrder | null>(null);
-  const [period, setPeriod] = useState<Period>('today');
+  const [period, setPeriod] = useState<Period>('all');
 
   const restaurantId = restaurant?.id;
 

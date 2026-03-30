@@ -21,7 +21,7 @@ export interface DailyEarnings {
   count: number;
 }
 
-const REVENUE_STATUSES = ['accepted', 'preparing', 'ready', 'delivering'];
+const REVENUE_STATUSES = ['accepted', 'preparing', 'ready', 'delivering', 'delivered'];
 
 export async function fetchAllOrders(restaurantId: string) {
   const { data, error } = await supabase
