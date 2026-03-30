@@ -183,35 +183,12 @@ export default function ReportsScreen() {
         ))}
       </View>
 
-      {/* 2×2 metric grid */}
-      <View style={styles.metricsGrid}>
-        <View style={[styles.metricCard, { backgroundColor: C.primary }]}>
-          <MaterialIcons name="trending-up" size={20} color="rgba(255,255,255,0.8)" />
-          <Text style={styles.metricLabel}>Receita Bruta</Text>
-          <Text style={styles.metricValue}>R$ {grossRevenue.toFixed(2)}</Text>
-          <Text style={styles.metricSub}>{confirmedOrders.length} pedido{confirmedOrders.length !== 1 ? 's' : ''}</Text>
-        </View>
-
-        <View style={[styles.metricCard, { backgroundColor: '#16A34A' }]}>
-          <MaterialIcons name="account-balance-wallet" size={20} color="rgba(255,255,255,0.8)" />
-          <Text style={styles.metricLabel}>Receita Líquida</Text>
-          <Text style={styles.metricValue}>R$ {netRevenue.toFixed(2)}</Text>
-          <Text style={styles.metricSub}>Bruta - Taxas</Text>
-        </View>
-
-        <View style={[styles.metricCard, { backgroundColor: '#2563EB' }]}>
-          <MaterialIcons name="delivery-dining" size={20} color="rgba(255,255,255,0.8)" />
-          <Text style={styles.metricLabel}>Taxa de Entrega</Text>
-          <Text style={styles.metricValue}>R$ {totalFees.toFixed(2)}</Text>
-          <Text style={styles.metricSub}>Total cobrado</Text>
-        </View>
-
-        <View style={[styles.metricCard, { backgroundColor: '#7C3AED' }]}>
-          <MaterialIcons name="receipt-long" size={20} color="rgba(255,255,255,0.8)" />
-          <Text style={styles.metricLabel}>Ticket Médio</Text>
-          <Text style={styles.metricValue}>R$ {avgTicket.toFixed(2)}</Text>
-          <Text style={styles.metricSub}>Por pedido</Text>
-        </View>
+      {/* Valor Líquido */}
+      <View style={styles.netCard}>
+        <MaterialIcons name="account-balance-wallet" size={22} color="rgba(255,255,255,0.85)" />
+        <Text style={styles.netLabel}>Valor Líquido</Text>
+        <Text style={styles.netValue}>R$ {netRevenue.toFixed(2)}</Text>
+        <Text style={styles.netSub}>{confirmedOrders.length} pedido{confirmedOrders.length !== 1 ? 's' : ''} confirmado{confirmedOrders.length !== 1 ? 's' : ''}</Text>
       </View>
 
       {/* Mini stats */}
@@ -430,34 +407,30 @@ const styles = StyleSheet.create({
   },
   periodTabText: { color: C.textSecondary, fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
   periodTabTextActive: { color: '#FFFFFF' },
-  metricsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  netCard: {
+    backgroundColor: C.primary,
     marginHorizontal: Spacing.md,
     marginBottom: Spacing.sm,
-    gap: Spacing.sm,
-  },
-  metricCard: {
-    width: '47.5%',
     borderRadius: Radius.lg,
-    padding: Spacing.md,
+    padding: Spacing.lg,
+    alignItems: 'center',
     gap: 4,
     ...Shadow.sm,
   },
-  metricLabel: {
+  netLabel: {
     color: 'rgba(255,255,255,0.8)',
-    fontSize: FontSize.xs,
+    fontSize: FontSize.sm,
     fontWeight: FontWeight.semibold,
     marginTop: 4,
   },
-  metricValue: {
+  netValue: {
     color: '#FFFFFF',
-    fontSize: 18,
+    fontSize: 36,
     fontWeight: FontWeight.bold,
   },
-  metricSub: {
+  netSub: {
     color: 'rgba(255,255,255,0.65)',
-    fontSize: 10,
+    fontSize: FontSize.xs,
   },
   miniStatsRow: {
     flexDirection: 'row',
