@@ -81,7 +81,6 @@ export async function fetchOrders(restaurantId: string) {
   ]);
 
   const items: any[] = itemsRes.data || [];
-  console.log('[fetchOrders] items error:', JSON.stringify(itemsRes.error), '| count:', items.length);
 
   const itemIds = items.map((i: any) => i.id);
 
@@ -107,7 +106,6 @@ export async function fetchOrders(restaurantId: string) {
   (productsRes.data || []).forEach((p: any) => { productMap[p.id] = p.name; });
 
   const extrasRaw: any[] = extrasApiRes.data || [];
-  console.log('[fetchOrders] extras from API server:', extrasRaw.length);
 
   // Build extras map keyed by order_item_id
   const extrasByItemId: Record<string, any[]> = {};
