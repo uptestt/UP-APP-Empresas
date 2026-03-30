@@ -183,27 +183,34 @@ export default function ReportsScreen() {
         ))}
       </View>
 
-      {/* Main revenue card */}
-      <View style={styles.mainCard}>
-        <View style={styles.mainCardLeft}>
-          <Text style={styles.mainCardLabel}>Receita Bruta</Text>
-          <Text style={styles.mainCardValue}>R$ {grossRevenue.toFixed(2)}</Text>
-          <Text style={styles.mainCardSub}>{confirmedOrders.length} pedido{confirmedOrders.length !== 1 ? 's' : ''} confirmado{confirmedOrders.length !== 1 ? 's' : ''}</Text>
+      {/* 2×2 metric grid */}
+      <View style={styles.metricsGrid}>
+        <View style={[styles.metricCard, { backgroundColor: C.primary }]}>
+          <MaterialIcons name="trending-up" size={20} color="rgba(255,255,255,0.8)" />
+          <Text style={styles.metricLabel}>Receita Bruta</Text>
+          <Text style={styles.metricValue}>R$ {grossRevenue.toFixed(2)}</Text>
+          <Text style={styles.metricSub}>{confirmedOrders.length} pedido{confirmedOrders.length !== 1 ? 's' : ''}</Text>
         </View>
-        <View style={styles.mainCardDivider} />
-        <View style={styles.mainCardRight}>
-          <View style={styles.mainCardStatRow}>
-            <Text style={styles.mainCardStatLabel}>Líquido</Text>
-            <Text style={[styles.mainCardStatVal, { color: C.success }]}>R$ {netRevenue.toFixed(2)}</Text>
-          </View>
-          <View style={styles.mainCardStatRow}>
-            <Text style={styles.mainCardStatLabel}>Tx. Entrega</Text>
-            <Text style={styles.mainCardStatVal}>R$ {totalFees.toFixed(2)}</Text>
-          </View>
-          <View style={styles.mainCardStatRow}>
-            <Text style={styles.mainCardStatLabel}>Ticket Médio</Text>
-            <Text style={styles.mainCardStatVal}>R$ {avgTicket.toFixed(2)}</Text>
-          </View>
+
+        <View style={[styles.metricCard, { backgroundColor: '#16A34A' }]}>
+          <MaterialIcons name="account-balance-wallet" size={20} color="rgba(255,255,255,0.8)" />
+          <Text style={styles.metricLabel}>Receita Líquida</Text>
+          <Text style={styles.metricValue}>R$ {netRevenue.toFixed(2)}</Text>
+          <Text style={styles.metricSub}>Bruta - Taxas</Text>
+        </View>
+
+        <View style={[styles.metricCard, { backgroundColor: '#2563EB' }]}>
+          <MaterialIcons name="delivery-dining" size={20} color="rgba(255,255,255,0.8)" />
+          <Text style={styles.metricLabel}>Taxa de Entrega</Text>
+          <Text style={styles.metricValue}>R$ {totalFees.toFixed(2)}</Text>
+          <Text style={styles.metricSub}>Total cobrado</Text>
+        </View>
+
+        <View style={[styles.metricCard, { backgroundColor: '#7C3AED' }]}>
+          <MaterialIcons name="receipt-long" size={20} color="rgba(255,255,255,0.8)" />
+          <Text style={styles.metricLabel}>Ticket Médio</Text>
+          <Text style={styles.metricValue}>R$ {avgTicket.toFixed(2)}</Text>
+          <Text style={styles.metricSub}>Por pedido</Text>
         </View>
       </View>
 
@@ -423,24 +430,35 @@ const styles = StyleSheet.create({
   },
   periodTabText: { color: C.textSecondary, fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
   periodTabTextActive: { color: '#FFFFFF' },
-  mainCard: {
+  metricsGrid: {
     flexDirection: 'row',
-    backgroundColor: C.primary,
+    flexWrap: 'wrap',
     marginHorizontal: Spacing.md,
     marginBottom: Spacing.sm,
+    gap: Spacing.sm,
+  },
+  metricCard: {
+    width: '47.5%',
     borderRadius: Radius.lg,
     padding: Spacing.md,
+    gap: 4,
     ...Shadow.sm,
   },
-  mainCardLeft: { flex: 1.2, justifyContent: 'center' },
-  mainCardLabel: { color: 'rgba(255,255,255,0.75)', fontSize: FontSize.xs, fontWeight: FontWeight.medium },
-  mainCardValue: { color: '#FFFFFF', fontSize: 26, fontWeight: FontWeight.bold, marginTop: 4 },
-  mainCardSub: { color: 'rgba(255,255,255,0.65)', fontSize: FontSize.xs, marginTop: 4 },
-  mainCardDivider: { width: 1, backgroundColor: 'rgba(255,255,255,0.2)', marginHorizontal: Spacing.md },
-  mainCardRight: { flex: 1, justifyContent: 'center', gap: 10 },
-  mainCardStatRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  mainCardStatLabel: { color: 'rgba(255,255,255,0.7)', fontSize: FontSize.xs },
-  mainCardStatVal: { color: '#FFFFFF', fontSize: FontSize.sm, fontWeight: FontWeight.bold },
+  metricLabel: {
+    color: 'rgba(255,255,255,0.8)',
+    fontSize: FontSize.xs,
+    fontWeight: FontWeight.semibold,
+    marginTop: 4,
+  },
+  metricValue: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    fontWeight: FontWeight.bold,
+  },
+  metricSub: {
+    color: 'rgba(255,255,255,0.65)',
+    fontSize: 10,
+  },
   miniStatsRow: {
     flexDirection: 'row',
     marginHorizontal: Spacing.md,
