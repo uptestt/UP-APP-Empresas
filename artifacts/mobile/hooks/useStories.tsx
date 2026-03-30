@@ -11,11 +11,19 @@ export function useStories(restaurantId?: string) {
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
-    if (!restaurantId) return;
+    if (!restaurantId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
-    const { data } = await fetchStories(restaurantId);
-    setStories(data || []);
-    setLoading(false);
+    try {
+      const { data } = await fetchStories(restaurantId);
+      setStories(data || []);
+    } catch (e) {
+      console.error('[useStories] refresh failed:', e);
+    } finally {
+      setLoading(false);
+    }
   }, [restaurantId]);
 
   useEffect(() => {

@@ -13,16 +13,40 @@ export function useOrders(restaurantId?: string) {
   const newOrderCallbackRef = useRef<((order: Order) => void) | null>(null);
 
   const refresh = useCallback(async () => {
-    if (!restaurantId) return;
+    if (!restaurantId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
-    const { data } = await fetchOrders(restaurantId);
-    setOrders(sortOrders(data || []));
-    setLoading(false);
+    try {
+      const { data } = await fetchOrders(restaurantId);
+      setOrders(sortOrders(data || []));
+    } catch (e) {
+      console.error('[useOrders] refresh failed:', e);
+    } finally {
+      setLoading(false);
+    }
   }, [restaurantId]);
 
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    if (!restaurantId) return;
+
+    const interval = setInterval(() => {
+      fetchOrders(restaurantId)
+        .then(({ data }) => {
+          setOrders(sortOrders(data || []));
+        })
+        .catch((e) => {
+          console.error('[useOrders] polling failed:', e);
+        });
+    }, 10000);
+
+    return () => clearInterval(interval);
+  }, [restaurantId]);
 
   useEffect(() => {
     if (!restaurantId) return;
@@ -40,7 +64,6 @@ export function useOrders(restaurantId?: string) {
         async (payload) => {
           if (payload.eventType === 'INSERT') {
             const raw = payload.new as Order;
-            // Fetch the full order (with items + extras) before adding to state
             const fullOrder = await fetchSingleOrder(raw.id);
             const orderToAdd = fullOrder ?? raw;
             setOrders((prev) => sortOrders([orderToAdd, ...prev.filter((o) => o.id !== orderToAdd.id)]));
@@ -85,7 +108,6 @@ export function useOrders(restaurantId?: string) {
   }, [restaurantId]);
 
   const changeStatus = useCallback(async (orderId: string, status: string, extra?: { accepted_at?: string; estimated_minutes?: number }) => {
-    // Optimistic update — move local state immediately so the UI doesn't block
     setOrders((prev) => {
       const next = (status === 'cancelled' || status === 'delivered')
         ? prev.filter((o) => o.id !== orderId)
@@ -95,7 +117,6 @@ export function useOrders(restaurantId?: string) {
       return sortOrders(next);
     });
 
-    // Persist to server in the background
     const { error } = await updateOrderStatus(orderId, status);
     if (error) {
       console.error('[changeStatus] updateOrderStatus failed:', JSON.stringify(error));
