@@ -338,20 +338,32 @@ export default function OrdersScreen() {
     submittingRef.current = false;
   };
 
-  const statChips = [
-    { value: orders.filter((o) => o.status === 'pending').length, label: 'Novos', color: C.warning, bg: '#FFF7ED' },
-    { value: orders.filter((o) => o.status === 'preparing').length, label: 'Preparo', color: '#7C3AED', bg: '#F5F3FF' },
-    { value: orders.filter((o) => o.status === 'ready').length, label: 'Prontos', color: C.success, bg: '#F0FDF4' },
-    { value: orders.filter((o) => o.status === 'delivering').length, label: 'Entrega', color: C.delivering, bg: '#FFF7ED' },
-  ];
+  const TABS = [
+    { key: 'all',        label: 'Todos',  icon: 'receipt-long',    color: C.primary,    statuses: ['pending','accepted','preparing','ready','delivering'] },
+    { key: 'pending',    label: 'Novos',  icon: 'notifications',   color: C.warning,    statuses: ['pending'] },
+    { key: 'preparing',  label: 'Preparo',icon: 'restaurant',      color: '#7C3AED',    statuses: ['accepted','preparing'] },
+    { key: 'ready',      label: 'Prontos',icon: 'check-circle',    color: C.success,    statuses: ['ready'] },
+    { key: 'delivering', label: 'Entrega',icon: 'delivery-dining', color: C.delivering, statuses: ['delivering'] },
+  ] as const;
+
+  const [activeTab, setActiveTab] = useState<string>('all');
+
+  const activeTabDef = TABS.find(t => t.key === activeTab) ?? TABS[0];
+  const filteredOrders = activeTab === 'all'
+    ? orders.filter(o => ['pending','accepted','preparing','ready','delivering'].includes(o.status))
+    : orders.filter(o => activeTabDef.statuses.includes(o.status as any));
+
+  const countFor = (statuses: readonly string[]) => orders.filter(o => statuses.includes(o.status)).length;
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      {/* ── Compact top bar ── */}
+      {/* ── Orange header ── */}
       <View style={styles.topBar}>
-        {/* Row 1: title + status + earnings */}
         <View style={styles.topRow}>
-          <Text style={styles.headerTitle}>Pedidos</Text>
+          <View>
+            <Text style={styles.headerTitle}>Pedidos</Text>
+            <Text style={styles.headerSub}>{restaurant?.name ?? ''}</Text>
+          </View>
           <View style={styles.topRowRight}>
             <View style={styles.earningsInline}>
               <MaterialIcons name="trending-up" size={13} color="rgba(255,255,255,0.8)" />
@@ -366,20 +378,33 @@ export default function OrdersScreen() {
             </View>
           </View>
         </View>
+      </View>
 
-        {/* Row 2: stat chips */}
-        <View style={styles.chipsRow}>
-          {statChips.map((s, i) => (
-            <View key={i} style={[styles.chip, { backgroundColor: s.bg }]}>
-              <Text style={[styles.chipValue, { color: s.color }]}>{s.value}</Text>
-              <Text style={[styles.chipLabel, { color: s.color }]}>{s.label}</Text>
-            </View>
-          ))}
-        </View>
+      {/* ── Filter tabs ── */}
+      <View style={styles.tabsWrapper}>
+        {TABS.map((tab) => {
+          const count = tab.key === 'all' ? countFor(['pending','accepted','preparing','ready','delivering']) : countFor(tab.statuses);
+          const active = activeTab === tab.key;
+          return (
+            <Pressable
+              key={tab.key}
+              style={[styles.tab, active && { borderBottomColor: tab.color, borderBottomWidth: 2.5 }]}
+              onPress={() => setActiveTab(tab.key)}
+            >
+              <MaterialIcons name={tab.icon as any} size={16} color={active ? tab.color : C.textMuted} />
+              {count > 0 && (
+                <View style={[styles.tabBadge, { backgroundColor: tab.color }]}>
+                  <Text style={styles.tabBadgeText}>{count}</Text>
+                </View>
+              )}
+              <Text style={[styles.tabLabel, { color: active ? tab.color : C.textMuted }]}>{tab.label}</Text>
+            </Pressable>
+          );
+        })}
       </View>
 
       <FlatList
-        data={orders}
+        data={filteredOrders}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => <OrderCard order={item} onAction={handleAction} />}
         contentContainerStyle={styles.list}
@@ -432,16 +457,16 @@ const styles = StyleSheet.create({
     backgroundColor: C.primary,
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.sm,
-    paddingBottom: Spacing.sm,
+    paddingBottom: Spacing.md,
     ...Shadow.sm,
   },
   topRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
   },
   headerTitle: { color: '#FFFFFF', fontSize: FontSize.xl, fontWeight: FontWeight.bold },
+  headerSub: { color: 'rgba(255,255,255,0.65)', fontSize: FontSize.xs, marginTop: 1 },
   topRowRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   earningsInline: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   earningsInlineValue: { color: '#FFFFFF', fontSize: FontSize.sm, fontWeight: FontWeight.bold },
@@ -456,18 +481,35 @@ const styles = StyleSheet.create({
   },
   statusDot: { width: 6, height: 6, borderRadius: 3 },
   statusText: { fontSize: 11, fontWeight: FontWeight.semibold },
-  chipsRow: { flexDirection: 'row', gap: 6 },
-  chip: {
-    flex: 1,
-    borderRadius: Radius.md,
-    paddingVertical: 6,
-    alignItems: 'center',
+  tabsWrapper: {
     flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 4,
+    backgroundColor: C.bg,
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
   },
-  chipValue: { fontSize: FontSize.md, fontWeight: FontWeight.bold },
-  chipLabel: { fontSize: 10, fontWeight: FontWeight.medium },
+  tab: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    gap: 2,
+    borderBottomWidth: 2.5,
+    borderBottomColor: 'transparent',
+    position: 'relative',
+  },
+  tabLabel: { fontSize: 9, fontWeight: FontWeight.semibold, letterSpacing: 0.2 },
+  tabBadge: {
+    position: 'absolute',
+    top: 4,
+    right: '12%',
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  tabBadgeText: { color: '#FFFFFF', fontSize: 9, fontWeight: FontWeight.bold },
   list: { padding: Spacing.md, paddingBottom: Spacing.xl },
   orderCard: {
     backgroundColor: C.bg,
