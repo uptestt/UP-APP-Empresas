@@ -98,14 +98,20 @@ export default function ReportsScreen() {
   const [loading, setLoading] = useState(true);
   const [selectedOrder, setSelectedOrder] = useState<ReportOrder | null>(null);
   const [period, setPeriod] = useState<Period>('all');
+  const [commissionPct, setCommissionPct] = useState(20);
 
   const restaurantId = restaurant?.id;
 
   const load = useCallback(async () => {
     if (!restaurantId) return;
     setLoading(true);
-    const { data } = await fetchAllOrders(restaurantId);
-    setOrders(data || []);
+    const [ordersRes, settingsRes] = await Promise.all([
+      fetchAllOrders(restaurantId),
+      supabase.from('platform_settings').select('commission_percentage').limit(1),
+    ]);
+    setOrders(ordersRes.data || []);
+    const pct = Number((settingsRes.data?.[0] as any)?.commission_percentage ?? 20);
+    setCommissionPct(pct);
     setLoading(false);
   }, [restaurantId]);
 
@@ -156,8 +162,10 @@ export default function ReportsScreen() {
 
   const grossRevenue = confirmedOrders.reduce((sum, o) => sum + Number(o.total), 0);
   const totalFees = confirmedOrders.reduce((sum, o) => sum + Number(o.delivery_fee || 0), 0);
-  const netRevenue = grossRevenue - totalFees;
-  const avgTicket = confirmedOrders.length > 0 ? grossRevenue / confirmedOrders.length : 0;
+  const foodTotal = grossRevenue - totalFees;
+  const commission = foodTotal * (commissionPct / 100);
+  const netRevenue = foodTotal - commission;
+  const avgTicket = confirmedOrders.length > 0 ? netRevenue / confirmedOrders.length : 0;
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
