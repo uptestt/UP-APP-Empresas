@@ -18,6 +18,7 @@ export async function pickAndUploadImage(
     mediaTypes: ImagePicker.MediaTypeOptions.Images,
     allowsEditing: true,
     quality: 0.8,
+    exif: false,
   });
 
   if (result.canceled || !result.assets?.[0]) {
@@ -26,23 +27,47 @@ export async function pickAndUploadImage(
 
   const asset = result.assets[0];
   const uri = asset.uri;
-  const mimeType = asset.mimeType || 'image/jpeg';
-  const ext = mimeType.split('/')[1] || 'jpg';
+
+  // quality < 1 makes iOS convert HEIC → JPEG automatically
+  // Always store as JPEG for universal compatibility
+  const mimeType = 'image/jpeg';
+  const ext = 'jpg';
   const fileName = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
 
   try {
-    const response = await fetch(uri);
-    const blob = await response.blob();
+    const { data: { session } } = await supabase.auth.getSession();
+    const token = session?.access_token;
+    if (!token) return { url: null, error: 'Não autenticado' };
 
-    const { data, error } = await supabase.storage
-      .from(BUCKET)
-      .upload(fileName, blob, { contentType: mimeType, upsert: true });
+    // Use FormData with raw URI — correct approach for React Native
+    // avoids fetch(file:// uri) → blob which silently fails on iOS
+    const formData = new FormData();
+    formData.append('file', {
+      uri,
+      name: `photo.${ext}`,
+      type: mimeType,
+    } as unknown as Blob);
 
-    if (error) return { url: null, error: error.message };
+    const uploadUrl = `https://kvxdegmegjiouizxqkuq.supabase.co/storage/v1/object/${BUCKET}/${fileName}`;
 
-    const { data: { publicUrl } } = supabase.storage.from(BUCKET).getPublicUrl(data.path);
+    const res = await fetch(uploadUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'x-upsert': 'true',
+      },
+      body: formData,
+    });
+
+    if (!res.ok) {
+      const text = await res.text();
+      return { url: null, error: `Erro ao enviar imagem: ${text}` };
+    }
+
+    const { data: { publicUrl } } = supabase.storage.from(BUCKET).getPublicUrl(fileName);
     return { url: publicUrl, error: null };
-  } catch (e: any) {
-    return { url: null, error: e.message || 'Erro ao enviar imagem' };
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : 'Erro ao enviar imagem';
+    return { url: null, error: msg };
   }
 }
