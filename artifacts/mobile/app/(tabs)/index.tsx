@@ -261,17 +261,9 @@ function OrderCard({ order, onAction }: { order: Order; onAction: (id: string, s
       )}
 
       {order.status === 'delivering' && (
-        <View style={{ gap: 8 }}>
-          <View style={styles.deliveringBadge}>
-            <MaterialIcons name="delivery-dining" size={16} color={C.delivering} />
-            <Text style={styles.deliveringText}>Em rota de entrega</Text>
-          </View>
-          <Button
-            label="Confirmar Entrega"
-            onPress={() => onAction(order.id, 'delivered')}
-            size="sm"
-            style={{ backgroundColor: C.success }}
-          />
+        <View style={styles.deliveringBadge}>
+          <MaterialIcons name="delivery-dining" size={16} color={C.delivering} />
+          <Text style={styles.deliveringText}>Entregue ao entregador — aguardando finalização</Text>
         </View>
       )}
 
