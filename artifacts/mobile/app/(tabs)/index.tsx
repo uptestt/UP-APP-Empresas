@@ -238,17 +238,9 @@ function OrderCard({ order, onAction }: { order: Order; onAction: (id: string, s
       )}
 
       {order.status === 'delivering' && (
-        <View style={styles.deliveringRow}>
-          <View style={styles.deliveringBadge}>
-            <MaterialIcons name="delivery-dining" size={16} color={C.delivering} />
-            <Text style={styles.deliveringText}>Em entrega</Text>
-          </View>
-          <Button
-            label="Confirmar Entrega"
-            onPress={() => onAction(order.id, 'delivered')}
-            size="sm"
-            style={styles.confirmBtn}
-          />
+        <View style={styles.deliveringBadge}>
+          <MaterialIcons name="delivery-dining" size={16} color={C.delivering} />
+          <Text style={styles.deliveringText}>Entregue ao entregador — aguardando finalização</Text>
         </View>
       )}
 
@@ -302,9 +294,6 @@ export default function OrdersScreen() {
       return;
     }
     await changeStatus(orderId, status);
-    if (status === 'delivered') {
-      loadEarnings();
-    }
   };
 
   const confirmAccept = async () => {
