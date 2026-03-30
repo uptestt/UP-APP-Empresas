@@ -160,7 +160,12 @@ function OrderCard({ order, onAction }: { order: Order; onAction: (id: string, s
             </View>
           ))}
         </View>
-      ) : null}
+      ) : (
+        <View style={styles.noItemsHint}>
+          <MaterialIcons name="info-outline" size={13} color={C.textMuted} />
+          <Text style={styles.noItemsHintText}>Itens enviados pelo app do cliente</Text>
+        </View>
+      )}
 
       {/* Entregador confirmado */}
       {order.driver && (
