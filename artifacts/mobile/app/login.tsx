@@ -72,7 +72,16 @@ export default function LoginScreen() {
     const { error: err } = await signIn(email.trim(), password);
     setLoading(false);
     if (err) {
-      setError('Email ou senha incorretos');
+      const msg = err.message || '';
+      if (msg.includes('Email not confirmed')) {
+        setError('Email ainda não confirmado. Verifique sua caixa de entrada.');
+      } else if (msg.includes('Invalid login credentials') || msg.includes('invalid_credentials')) {
+        setError('Email ou senha incorretos. Verifique seus dados.');
+      } else if (msg.includes('User not found') || msg.includes('user_not_found')) {
+        setError('Usuário não encontrado. Cadastre seu restaurante primeiro.');
+      } else {
+        setError('Erro ao entrar: ' + msg);
+      }
     }
   };
 
