@@ -8,6 +8,8 @@ export interface ReportOrder {
   status: string;
   total: number;
   delivery_fee?: number;
+  delivery_address?: string;
+  payment_method?: string;
   created_at?: string;
   accepted_at?: string;
   estimated_minutes?: number;

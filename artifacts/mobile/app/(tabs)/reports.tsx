@@ -275,12 +275,23 @@ export default function ReportsScreen() {
 
             <ScrollView style={styles.receiptBody} showsVerticalScrollIndicator={false}>
               <View style={styles.receiptPaper}>
-                <Text style={styles.receiptRestaurantName}>{restaurant?.name || 'Restaurante'}</Text>
-                {restaurant?.address ? (
-                  <Text style={styles.receiptAddress}>{restaurant.address}</Text>
-                ) : null}
+
+                {/* Cabeçalho restaurante */}
+                <View style={styles.receiptTopHeader}>
+                  <View style={styles.receiptBrand}>
+                    <MaterialIcons name="storefront" size={28} color={C.primary} />
+                  </View>
+                  <Text style={styles.receiptRestaurantName}>{restaurant?.name || 'Restaurante'}</Text>
+                  <View style={[styles.statusPill, { backgroundColor: STATUS_LABEL[selectedOrder.status]?.bg || C.surface }]}>
+                    <Text style={[styles.statusPillText, { color: STATUS_LABEL[selectedOrder.status]?.color || C.textMuted }]}>
+                      {STATUS_LABEL[selectedOrder.status]?.label || selectedOrder.status}
+                    </Text>
+                  </View>
+                </View>
+
                 <View style={styles.receiptDivider} />
 
+                {/* Info do pedido */}
                 <View style={styles.receiptRow}>
                   <Text style={styles.receiptMeta}>Pedido</Text>
                   <Text style={styles.receiptMetaVal}>#{selectedOrder.id.slice(0, 8).toUpperCase()}</Text>
@@ -289,24 +300,45 @@ export default function ReportsScreen() {
                   <Text style={styles.receiptMeta}>Data</Text>
                   <Text style={styles.receiptMetaVal}>{formatDate(selectedOrder.created_at)}</Text>
                 </View>
-                <View style={styles.receiptRow}>
-                  <Text style={styles.receiptMeta}>Status</Text>
-                  <Text style={[styles.receiptMetaVal, {
-                    color: STATUS_LABEL[selectedOrder.status]?.color || C.textMuted,
-                  }]}>
-                    {STATUS_LABEL[selectedOrder.status]?.label || selectedOrder.status}
-                  </Text>
-                </View>
+                {selectedOrder.payment_method ? (
+                  <View style={styles.receiptRow}>
+                    <Text style={styles.receiptMeta}>Pagamento</Text>
+                    <Text style={styles.receiptMetaVal}>
+                      {selectedOrder.payment_method === 'cash' ? 'Dinheiro' :
+                       selectedOrder.payment_method === 'pix' ? 'PIX' :
+                       selectedOrder.payment_method === 'card' ? 'Cartão' :
+                       selectedOrder.payment_method}
+                    </Text>
+                  </View>
+                ) : null}
+
+                {/* Endereço de entrega */}
+                {selectedOrder.delivery_address ? (
+                  <>
+                    <View style={styles.receiptDivider} />
+                    <View style={styles.receiptAddressSection}>
+                      <View style={styles.receiptAddressHeader}>
+                        <MaterialIcons name="location-on" size={16} color={C.primary} />
+                        <Text style={styles.receiptAddressTitle}>Endereço de Entrega</Text>
+                      </View>
+                      <Text style={styles.receiptAddressText}>{selectedOrder.delivery_address}</Text>
+                    </View>
+                  </>
+                ) : null}
 
                 <View style={styles.receiptDivider} />
+
+                {/* Itens */}
                 <Text style={styles.receiptItemsTitle}>ITENS DO PEDIDO</Text>
-                <View style={styles.receiptDivider} />
+                <View style={{ height: 8 }} />
 
                 {selectedOrder.order_items && selectedOrder.order_items.length > 0 ? (
                   selectedOrder.order_items.map((item) => (
                     <View key={item.id}>
                       <View style={styles.receiptItemRow}>
-                        <Text style={styles.receiptItemQty}>{item.quantity}x</Text>
+                        <View style={styles.receiptItemQtyBubble}>
+                          <Text style={styles.receiptItemQtyText}>{item.quantity}</Text>
+                        </View>
                         <Text style={styles.receiptItemName}>{item.products?.name || 'Produto'}</Text>
                         <Text style={styles.receiptItemPrice}>
                           R$ {(Number(item.price) * item.quantity).toFixed(2)}
@@ -331,6 +363,7 @@ export default function ReportsScreen() {
 
                 <View style={styles.receiptDivider} />
 
+                {/* Totais */}
                 <View style={styles.receiptRow}>
                   <Text style={styles.receiptTotalLabel}>Subtotal</Text>
                   <Text style={styles.receiptTotalVal}>
@@ -345,14 +378,20 @@ export default function ReportsScreen() {
                     </Text>
                   </View>
                 )}
-                <View style={[styles.receiptRow, styles.receiptGrandTotalRow]}>
+                <View style={styles.receiptGrandTotalRow}>
                   <Text style={styles.receiptGrandLabel}>TOTAL</Text>
                   <Text style={styles.receiptGrandVal}>R$ {Number(selectedOrder.total).toFixed(2)}</Text>
                 </View>
 
-                <View style={styles.receiptDivider} />
-                <Text style={styles.receiptFooter}>Obrigado pela preferência!</Text>
-                <Text style={styles.receiptFooterSub}>UP Empresas — Painel do Restaurante</Text>
+                {/* Rodapé agradecimento */}
+                <View style={styles.receiptThankYouBox}>
+                  <MaterialIcons name="favorite" size={18} color={C.primary} />
+                  <Text style={styles.receiptThankYou}>Obrigado pela preferência!</Text>
+                  <Text style={styles.receiptThankYouSub}>
+                    Ficamos felizes em atender você. Até o próximo pedido!
+                  </Text>
+                </View>
+
               </View>
             </ScrollView>
 
@@ -500,11 +539,21 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
     ...Shadow.sm,
   },
+  receiptTopHeader: { alignItems: 'center', gap: 8, paddingBottom: 4 },
+  receiptBrand: {
+    width: 52, height: 52, borderRadius: 26,
+    backgroundColor: C.primary + '18',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  statusPill: {
+    borderRadius: Radius.full,
+    paddingHorizontal: 12, paddingVertical: 4,
+  },
+  statusPillText: { fontSize: FontSize.xs, fontWeight: FontWeight.bold },
   receiptRestaurantName: {
     color: C.text, fontSize: FontSize.xl, fontWeight: FontWeight.bold,
-    textAlign: 'center', marginBottom: 4,
+    textAlign: 'center',
   },
-  receiptAddress: { color: C.textMuted, fontSize: FontSize.xs, textAlign: 'center', marginBottom: 4 },
   receiptDivider: {
     borderBottomWidth: 1, borderBottomColor: C.border, borderStyle: 'dashed',
     marginVertical: Spacing.md,
@@ -512,19 +561,31 @@ const styles = StyleSheet.create({
   receiptRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
   receiptMeta: { color: C.textMuted, fontSize: FontSize.sm },
   receiptMetaVal: { color: C.text, fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
+  receiptAddressSection: {
+    backgroundColor: C.primary + '0D',
+    borderRadius: Radius.md,
+    padding: Spacing.md,
+    gap: 6,
+  },
+  receiptAddressHeader: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  receiptAddressTitle: { color: C.primary, fontSize: FontSize.xs, fontWeight: FontWeight.bold, textTransform: 'uppercase', letterSpacing: 0.5 },
+  receiptAddressText: { color: C.text, fontSize: FontSize.sm, lineHeight: 20 },
   receiptItemsTitle: {
     color: C.textSecondary, fontSize: FontSize.xs, fontWeight: FontWeight.bold,
     textAlign: 'center', letterSpacing: 1,
   },
-  receiptItemRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
-  receiptItemQty: {
-    color: C.primary, fontSize: FontSize.sm, fontWeight: FontWeight.bold,
-    width: 28, textAlign: 'right', marginRight: 8,
+  receiptItemRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
+  receiptItemQtyBubble: {
+    width: 24, height: 24, borderRadius: 12,
+    backgroundColor: C.primary,
+    alignItems: 'center', justifyContent: 'center',
+    marginRight: 10,
   },
+  receiptItemQtyText: { color: '#FFFFFF', fontSize: 11, fontWeight: FontWeight.bold },
   receiptItemName: { flex: 1, color: C.text, fontSize: FontSize.sm },
   receiptItemPrice: { color: C.text, fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
   receiptNoItems: { color: C.textMuted, fontSize: FontSize.sm, textAlign: 'center' },
-  receiptExtrasWrap: { paddingLeft: 32, paddingBottom: 4 },
+  receiptExtrasWrap: { paddingLeft: 34, paddingBottom: 4 },
   receiptExtraRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 2 },
   receiptExtraBullet: { color: C.primary, fontSize: 10, fontWeight: '700' as const, width: 10 },
   receiptExtraName: { flex: 1, color: C.textSecondary, fontSize: 10 },
@@ -532,13 +593,21 @@ const styles = StyleSheet.create({
   receiptTotalLabel: { color: C.textSecondary, fontSize: FontSize.sm },
   receiptTotalVal: { color: C.text, fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
   receiptGrandTotalRow: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     backgroundColor: C.surface, borderRadius: Radius.md,
     padding: Spacing.sm, marginTop: 4,
   },
   receiptGrandLabel: { color: C.text, fontSize: FontSize.md, fontWeight: FontWeight.bold },
   receiptGrandVal: { color: C.primary, fontSize: FontSize.lg, fontWeight: FontWeight.bold },
-  receiptFooter: { color: C.textSecondary, fontSize: FontSize.sm, textAlign: 'center', marginTop: 4 },
-  receiptFooterSub: { color: C.textMuted, fontSize: FontSize.xs, textAlign: 'center', marginTop: 2, marginBottom: 8 },
+  receiptThankYouBox: {
+    alignItems: 'center', gap: 6,
+    backgroundColor: C.primary + '0D',
+    borderRadius: Radius.md,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+  },
+  receiptThankYou: { color: C.primary, fontSize: FontSize.md, fontWeight: FontWeight.bold, textAlign: 'center' },
+  receiptThankYouSub: { color: C.textSecondary, fontSize: FontSize.xs, textAlign: 'center', lineHeight: 18 },
   printBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     backgroundColor: C.primary, margin: Spacing.lg,
