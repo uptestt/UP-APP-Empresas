@@ -26,13 +26,66 @@ export interface DailyEarnings {
 const REVENUE_STATUSES = ['accepted', 'preparing', 'ready', 'delivering', 'delivered'];
 
 export async function fetchAllOrders(restaurantId: string) {
-  const { data, error } = await supabase
+  // 1. Fetch orders
+  const { data: ordersRaw, error } = await supabase
     .from('orders')
-    .select('*, order_items(*, products(name), order_item_extras(name, price))')
+    .select('*')
     .eq('restaurant_id', restaurantId)
     .order('id', { ascending: false });
-  if (error) console.error('[Reports] fetchAllOrders error:', error.message);
-  return { data: data as ReportOrder[] | null, error };
+
+  if (error) { console.error('[Reports] fetchAllOrders error:', error.message); return { data: null, error }; }
+  if (!ordersRaw || ordersRaw.length === 0) return { data: [] as ReportOrder[], error: null };
+
+  // 2. Fetch order_items (flat)
+  const orderIds = ordersRaw.map((o: any) => o.id);
+  const { data: itemsRaw } = await supabase
+    .from('order_items')
+    .select('*')
+    .in('order_id', orderIds);
+
+  const itemList: any[] = itemsRaw || [];
+  const itemIds = itemList.map((i: any) => i.id);
+
+  // 3. Fetch product names + extras in parallel
+  const [productsRes, extrasRes] = await Promise.all([
+    (() => {
+      const ids = [...new Set(itemList.map((i: any) => i.product_id).filter(Boolean))];
+      return ids.length > 0
+        ? supabase.from('products').select('id, name').in('id', ids)
+        : Promise.resolve({ data: [] as any[] });
+    })(),
+    itemIds.length > 0
+      ? supabase.from('order_item_extras').select('*').in('order_item_id', itemIds)
+      : Promise.resolve({ data: [] as any[] }),
+  ]);
+
+  const productMap: Record<string, string> = {};
+  (productsRes.data || []).forEach((p: any) => { productMap[p.id] = p.name; });
+
+  const extrasMap: Record<string, any[]> = {};
+  (extrasRes.data || []).forEach((ex: any) => {
+    if (!extrasMap[ex.order_item_id]) extrasMap[ex.order_item_id] = [];
+    extrasMap[ex.order_item_id].push(ex);
+  });
+
+  // 4. Build items map
+  const itemsMap: Record<string, any[]> = {};
+  itemList.forEach((item: any) => {
+    if (!itemsMap[item.order_id]) itemsMap[item.order_id] = [];
+    itemsMap[item.order_id].push({
+      ...item,
+      products: { name: productMap[item.product_id] || 'Produto' },
+      order_item_extras: extrasMap[item.id] || [],
+    });
+  });
+
+  // 5. Merge
+  const orders = ordersRaw.map((o: any) => ({
+    ...o,
+    order_items: itemsMap[o.id] || [],
+  })) as ReportOrder[];
+
+  return { data: orders, error: null };
 }
 
 export async function fetchTodayEarnings(restaurantId: string): Promise<{ data: DailyEarnings; error: any }> {

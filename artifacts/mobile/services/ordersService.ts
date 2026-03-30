@@ -55,27 +55,75 @@ export function sortOrders(orders: Order[]): Order[] {
 }
 
 export async function fetchOrders(restaurantId: string) {
-  const { data, error } = await supabase
+  // 1. Fetch orders
+  const { data: ordersRaw, error } = await supabase
     .from('orders')
-    .select('*, order_items(*, products(name), order_item_extras(name, price))')
+    .select('*')
     .eq('restaurant_id', restaurantId)
     .not('status', 'in', '("cancelled","delivered")')
     .order('id', { ascending: false });
 
-  if (error || !data) return { data: data as Order[] | null, error };
+  if (error || !ordersRaw) return { data: null, error };
 
-  const driverIds = [...new Set(data.map((o: any) => o.driver_id).filter(Boolean))];
-  let driverMap: Record<string, Driver> = {};
-  if (driverIds.length > 0) {
-    const { data: drivers } = await supabase
-      .from('users')
-      .select('id, name, email, phone')
-      .in('id', driverIds);
-    (drivers || []).forEach((d: any) => { driverMap[d.id] = d; });
-  }
+  const orderIds = ordersRaw.map((o: any) => o.id);
 
-  const orders = data.map((o: any) => ({
+  // 2. Fetch order_items (flat) + drivers in parallel
+  const [itemsRes, driversRes] = await Promise.all([
+    orderIds.length > 0
+      ? supabase.from('order_items').select('*').in('order_id', orderIds)
+      : Promise.resolve({ data: [] as any[], error: null }),
+    (() => {
+      const ids = [...new Set(ordersRaw.map((o: any) => o.driver_id).filter(Boolean))];
+      return ids.length > 0
+        ? supabase.from('users').select('id, name, email, phone').in('id', ids)
+        : Promise.resolve({ data: [] as any[], error: null });
+    })(),
+  ]);
+
+  const items: any[] = itemsRes.data || [];
+  const itemIds = items.map((i: any) => i.id);
+
+  // 3. Fetch product names + order_item_extras in parallel
+  const [productsRes, extrasRes] = await Promise.all([
+    (() => {
+      const ids = [...new Set(items.map((i: any) => i.product_id).filter(Boolean))];
+      return ids.length > 0
+        ? supabase.from('products').select('id, name').in('id', ids)
+        : Promise.resolve({ data: [] as any[] });
+    })(),
+    itemIds.length > 0
+      ? supabase.from('order_item_extras').select('*').in('order_item_id', itemIds)
+      : Promise.resolve({ data: [] as any[] }),
+  ]);
+
+  const productMap: Record<string, string> = {};
+  (productsRes.data || []).forEach((p: any) => { productMap[p.id] = p.name; });
+
+  const extrasMap: Record<string, any[]> = {};
+  (extrasRes.data || []).forEach((ex: any) => {
+    if (!extrasMap[ex.order_item_id]) extrasMap[ex.order_item_id] = [];
+    extrasMap[ex.order_item_id].push(ex);
+  });
+
+  // 4. Build items map keyed by order_id
+  const itemsMap: Record<string, any[]> = {};
+  items.forEach((item: any) => {
+    if (!itemsMap[item.order_id]) itemsMap[item.order_id] = [];
+    itemsMap[item.order_id].push({
+      ...item,
+      products: { name: productMap[item.product_id] || 'Produto' },
+      order_item_extras: extrasMap[item.id] || [],
+    });
+  });
+
+  // 5. Build driver map
+  const driverMap: Record<string, Driver> = {};
+  (driversRes.data || []).forEach((d: any) => { driverMap[d.id] = d; });
+
+  // 6. Merge everything
+  const orders = ordersRaw.map((o: any) => ({
     ...o,
+    order_items: itemsMap[o.id] || [],
     driver: o.driver_id ? driverMap[o.driver_id] : undefined,
   })) as Order[];
 
