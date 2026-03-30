@@ -1,6 +1,11 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { fetchOrders, updateOrderStatus, updateOrderExtras, sortOrders, Order } from '../services/ordersService';
+import { fetchOrders, updateOrderStatus, updateOrderExtras, sortOrders, Order, Driver } from '../services/ordersService';
 import { supabase } from '../services/supabase';
+
+async function fetchDriver(driverId: string): Promise<Driver | undefined> {
+  const { data } = await supabase.from('users').select('id, name, email, phone').eq('id', driverId).single();
+  return data ?? undefined;
+}
 
 export function useOrders(restaurantId?: string) {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -38,15 +43,30 @@ export function useOrders(restaurantId?: string) {
             setOrders((prev) => [newOrder, ...prev]);
             newOrderCallbackRef.current?.(newOrder);
           } else if (payload.eventType === 'UPDATE') {
-            setOrders((prev) =>
-              prev.map((o) => {
-                if (o.id !== payload.new.id) return o;
-                const merged = { ...o, ...payload.new };
-                if (!payload.new.accepted_at && o.accepted_at) merged.accepted_at = o.accepted_at;
-                if (!payload.new.estimated_minutes && o.estimated_minutes) merged.estimated_minutes = o.estimated_minutes;
-                return merged;
-              })
-            );
+            const updatedOrder = payload.new as Order;
+            if (updatedOrder.driver_id) {
+              fetchDriver(updatedOrder.driver_id).then((driver) => {
+                setOrders((prev) =>
+                  sortOrders(prev.map((o) => {
+                    if (o.id !== updatedOrder.id) return o;
+                    const merged = { ...o, ...updatedOrder, driver: driver ?? o.driver };
+                    if (!updatedOrder.accepted_at && o.accepted_at) merged.accepted_at = o.accepted_at;
+                    if (!updatedOrder.estimated_minutes && o.estimated_minutes) merged.estimated_minutes = o.estimated_minutes;
+                    return merged;
+                  }))
+                );
+              });
+            } else {
+              setOrders((prev) =>
+                prev.map((o) => {
+                  if (o.id !== updatedOrder.id) return o;
+                  const merged = { ...o, ...updatedOrder };
+                  if (!updatedOrder.accepted_at && o.accepted_at) merged.accepted_at = o.accepted_at;
+                  if (!updatedOrder.estimated_minutes && o.estimated_minutes) merged.estimated_minutes = o.estimated_minutes;
+                  return merged;
+                })
+              );
+            }
           } else if (payload.eventType === 'DELETE') {
             setOrders((prev) => prev.filter((o) => o.id !== payload.old.id));
           }

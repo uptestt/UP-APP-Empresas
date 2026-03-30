@@ -15,6 +15,13 @@ export interface OrderItem {
   order_item_extras?: OrderItemExtra[];
 }
 
+export interface Driver {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+}
+
 export interface Order {
   id: string;
   restaurant_id: string;
@@ -22,6 +29,8 @@ export interface Order {
   status: 'pending' | 'accepted' | 'preparing' | 'ready' | 'delivering' | 'cancelled';
   total: number;
   delivery_fee?: number;
+  driver_id?: string;
+  driver?: Driver;
   accepted_at?: string;
   estimated_minutes?: number;
   order_items?: OrderItem[];
@@ -52,7 +61,25 @@ export async function fetchOrders(restaurantId: string) {
     .eq('restaurant_id', restaurantId)
     .not('status', 'in', '("cancelled","delivered")')
     .order('id', { ascending: false });
-  return { data: data as Order[] | null, error };
+
+  if (error || !data) return { data: data as Order[] | null, error };
+
+  const driverIds = [...new Set(data.map((o: any) => o.driver_id).filter(Boolean))];
+  let driverMap: Record<string, Driver> = {};
+  if (driverIds.length > 0) {
+    const { data: drivers } = await supabase
+      .from('users')
+      .select('id, name, email, phone')
+      .in('id', driverIds);
+    (drivers || []).forEach((d: any) => { driverMap[d.id] = d; });
+  }
+
+  const orders = data.map((o: any) => ({
+    ...o,
+    driver: o.driver_id ? driverMap[o.driver_id] : undefined,
+  })) as Order[];
+
+  return { data: orders, error: null };
 }
 
 export async function updateOrderStatus(orderId: string, status: string) {

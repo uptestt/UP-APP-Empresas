@@ -162,6 +162,22 @@ function OrderCard({ order, onAction }: { order: Order; onAction: (id: string, s
         </View>
       ) : null}
 
+      {/* Entregador confirmado */}
+      {order.driver && (
+        <View style={styles.driverBanner}>
+          <View style={styles.driverIconWrap}>
+            <MaterialIcons name="delivery-dining" size={18} color="#FFFFFF" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.driverLabel}>Entregador confirmado</Text>
+            <Text style={styles.driverName}>
+              {order.driver.name || order.driver.email}
+            </Text>
+          </View>
+          <MaterialIcons name="check-circle" size={18} color={C.success} />
+        </View>
+      )}
+
       <View style={styles.orderFooter}>
         <View style={styles.addressRow}>
           <MaterialIcons name="local-shipping" size={14} color={C.textMuted} />
@@ -521,6 +537,39 @@ const styles = StyleSheet.create({
     borderColor: '#FDBA74',
   },
   deliverBannerText: { flex: 1, color: C.delivering, fontSize: FontSize.sm, fontWeight: FontWeight.medium },
+  driverBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#F0FDF4',
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: '#86EFAC',
+    marginBottom: Spacing.xs,
+  },
+  driverIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: C.success,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  driverLabel: {
+    color: '#166534',
+    fontSize: FontSize.xs,
+    fontWeight: FontWeight.semibold,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  driverName: {
+    color: '#15803D',
+    fontSize: FontSize.md,
+    fontWeight: FontWeight.bold,
+    marginTop: 1,
+  },
   readyBadge: {
     flexDirection: 'row',
     alignItems: 'center',
