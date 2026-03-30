@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { fetchOrders, updateOrderStatus, updateOrderExtras, sortOrders, Order, Driver } from '../services/ordersService';
+import { fetchOrders, fetchSingleOrder, updateOrderStatus, updateOrderExtras, sortOrders, Order, Driver } from '../services/ordersService';
 import { supabase } from '../services/supabase';
 
 async function fetchDriver(driverId: string): Promise<Driver | undefined> {
@@ -37,11 +37,14 @@ export function useOrders(restaurantId?: string) {
           table: 'orders',
           filter: `restaurant_id=eq.${restaurantId}`,
         },
-        (payload) => {
+        async (payload) => {
           if (payload.eventType === 'INSERT') {
-            const newOrder = payload.new as Order;
-            setOrders((prev) => [newOrder, ...prev]);
-            newOrderCallbackRef.current?.(newOrder);
+            const raw = payload.new as Order;
+            // Fetch the full order (with items + extras) before adding to state
+            const fullOrder = await fetchSingleOrder(raw.id);
+            const orderToAdd = fullOrder ?? raw;
+            setOrders((prev) => sortOrders([orderToAdd, ...prev.filter((o) => o.id !== orderToAdd.id)]));
+            newOrderCallbackRef.current?.(orderToAdd);
           } else if (payload.eventType === 'UPDATE') {
             const updatedOrder = payload.new as Order;
             if (updatedOrder.status === 'delivered' || updatedOrder.status === 'cancelled') {

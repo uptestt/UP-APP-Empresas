@@ -142,6 +142,42 @@ export async function fetchOrders(restaurantId: string) {
   return { data: orders, error: null };
 }
 
+/** Fetches a single order with full items + extras — used when a real-time INSERT arrives */
+export async function fetchSingleOrder(orderId: string): Promise<Order | null> {
+  const { data: orderRaw } = await supabase.from('orders').select('*').eq('id', orderId).single();
+  if (!orderRaw) return null;
+
+  const apiDomain = process.env['EXPO_PUBLIC_DOMAIN'] || '';
+  const apiBase = apiDomain ? `https://${apiDomain}/api` : '/api';
+
+  const [itemsRes, productsRes, extrasApiRes] = await Promise.all([
+    supabase.from('order_items').select('*').eq('order_id', orderId),
+    supabase.from('products').select('id, name'),
+    fetch(`${apiBase}/order-extras?orderIds=${orderId}`).then(r => r.json()).catch(() => ({ data: [] })),
+  ]);
+
+  const items: any[] = itemsRes.data || [];
+  const productMap: Record<string, string> = {};
+  (productsRes.data || []).forEach((p: any) => { productMap[p.id] = p.name; });
+
+  const extrasByItemId: Record<string, any[]> = {};
+  ((extrasApiRes as any).data || []).forEach((ex: any) => {
+    const key = ex.order_item_id || ex.item_id;
+    if (key) {
+      if (!extrasByItemId[key]) extrasByItemId[key] = [];
+      extrasByItemId[key].push(ex);
+    }
+  });
+
+  const order_items = items.map((item: any) => ({
+    ...item,
+    products: { name: productMap[item.product_id] || 'Produto' },
+    order_item_extras: extrasByItemId[item.id] || [],
+  }));
+
+  return { ...orderRaw, order_items } as Order;
+}
+
 export async function updateOrderStatus(orderId: string, status: string) {
   return await supabase.from('orders').update({ status }).eq('id', orderId);
 }
