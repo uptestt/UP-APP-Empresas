@@ -69,6 +69,7 @@ function formatETA(acceptedAt: string, estimatedMinutes: number) {
 function OrderCard({ order, onAction }: { order: Order; onAction: (id: string, status: string, extra?: { accepted_at?: string; estimated_minutes?: number }) => void }) {
   const pulse = useRef(new Animated.Value(1)).current;
   const elapsed = useElapsedTimer(order.accepted_at || order.created_at);
+  const [expanded, setExpanded] = useState(order.status === 'pending');
 
   useEffect(() => {
     if (order.status === 'pending') {
@@ -107,7 +108,7 @@ function OrderCard({ order, onAction }: { order: Order; onAction: (id: string, s
           style={[StyleSheet.absoluteFillObject, { borderRadius: Radius.lg, opacity: pulse, pointerEvents: 'none' }]}
         />
       )}
-      <View style={styles.orderHeader}>
+      <Pressable style={styles.orderHeader} onPress={() => setExpanded(e => !e)}>
         <View style={{ flex: 1 }}>
           <Text style={styles.orderId}>#{order.id.slice(0, 8).toUpperCase()}</Text>
           <Text style={styles.orderTime}>
@@ -123,9 +124,15 @@ function OrderCard({ order, onAction }: { order: Order; onAction: (id: string, s
         )}
 
         <Badge variant={badgeVariant} />
-      </View>
+        <MaterialIcons
+          name={expanded ? 'expand-less' : 'expand-more'}
+          size={20}
+          color={C.textMuted}
+          style={{ marginLeft: 4 }}
+        />
+      </Pressable>
 
-      {hasETA && (order.status === 'preparing' || order.status === 'accepted') && (
+      {expanded && hasETA && (order.status === 'preparing' || order.status === 'accepted') && (
         <View style={[styles.etaBanner, etaExpired && styles.etaBannerLate]}>
           <MaterialIcons name="schedule" size={14} color={etaExpired ? C.error : C.warning} />
           <Text style={[styles.etaText, etaExpired && { color: C.error }]}>
@@ -135,40 +142,42 @@ function OrderCard({ order, onAction }: { order: Order; onAction: (id: string, s
         </View>
       )}
 
-      {order.order_items && order.order_items.length > 0 ? (
-        <View style={styles.itemsSection}>
-          {order.order_items.map((item) => (
-            <View key={item.id}>
-              <View style={styles.itemRow}>
-                <View style={styles.itemQty}>
-                  <Text style={styles.itemQtyText}>{item.quantity}x</Text>
+      {expanded && (
+        order.order_items && order.order_items.length > 0 ? (
+          <View style={styles.itemsSection}>
+            {order.order_items.map((item) => (
+              <View key={item.id}>
+                <View style={styles.itemRow}>
+                  <View style={styles.itemQty}>
+                    <Text style={styles.itemQtyText}>{item.quantity}x</Text>
+                  </View>
+                  <Text style={styles.itemName}>{item.products?.name || 'Produto'}</Text>
+                  <Text style={styles.itemPrice}>R$ {(item.price * item.quantity).toFixed(2)}</Text>
                 </View>
-                <Text style={styles.itemName}>{item.products?.name || 'Produto'}</Text>
-                <Text style={styles.itemPrice}>R$ {(item.price * item.quantity).toFixed(2)}</Text>
+                {item.order_item_extras && item.order_item_extras.length > 0 && (
+                  <View style={styles.extrasWrap}>
+                    {item.order_item_extras.map((extra, i) => (
+                      <View key={i} style={styles.extraRow}>
+                        <Text style={styles.extraBullet}>+</Text>
+                        <Text style={styles.extraName}>{extra.name}</Text>
+                        <Text style={styles.extraPrice}>R$ {Number(extra.price).toFixed(2)}</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
               </View>
-              {item.order_item_extras && item.order_item_extras.length > 0 && (
-                <View style={styles.extrasWrap}>
-                  {item.order_item_extras.map((extra, i) => (
-                    <View key={i} style={styles.extraRow}>
-                      <Text style={styles.extraBullet}>+</Text>
-                      <Text style={styles.extraName}>{extra.name}</Text>
-                      <Text style={styles.extraPrice}>R$ {Number(extra.price).toFixed(2)}</Text>
-                    </View>
-                  ))}
-                </View>
-              )}
-            </View>
-          ))}
-        </View>
-      ) : (
-        <View style={styles.noItemsHint}>
-          <MaterialIcons name="info-outline" size={13} color={C.textMuted} />
-          <Text style={styles.noItemsHintText}>Itens enviados pelo app do cliente</Text>
-        </View>
+            ))}
+          </View>
+        ) : (
+          <View style={styles.noItemsHint}>
+            <MaterialIcons name="info-outline" size={13} color={C.textMuted} />
+            <Text style={styles.noItemsHintText}>Itens enviados pelo app do cliente</Text>
+          </View>
+        )
       )}
 
       {/* Entregador confirmado */}
-      {order.driver && (
+      {expanded && order.driver && (
         <View style={styles.driverBanner}>
           <View style={styles.driverIconWrap}>
             <MaterialIcons name="delivery-dining" size={18} color="#FFFFFF" />
