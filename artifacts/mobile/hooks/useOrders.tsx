@@ -117,14 +117,9 @@ export function useOrders(restaurantId?: string) {
       return sortOrders(next);
     });
 
-    const { error } = await updateOrderStatus(orderId, status);
+    const { error } = await updateOrderStatus(orderId, status, extra);
     if (error) {
       console.error('[changeStatus] updateOrderStatus failed:', JSON.stringify(error));
-    }
-    if (extra) {
-      updateOrderExtras(orderId, extra).catch((e) => {
-        console.error('[changeStatus] updateOrderExtras failed:', e);
-      });
     }
   }, []);
 

@@ -178,10 +178,45 @@ export async function fetchSingleOrder(orderId: string): Promise<Order | null> {
   return { ...orderRaw, order_items } as Order;
 }
 
-export async function updateOrderStatus(orderId: string, status: string) {
-  return await supabase.from('orders').update({ status }).eq('id', orderId);
+const getApiBase = () => {
+  const domain = process.env['EXPO_PUBLIC_DOMAIN'] || '';
+  return domain ? `https://${domain}/api` : '/api';
+};
+
+export async function updateOrderStatus(
+  orderId: string,
+  status: string,
+  extra?: { accepted_at?: string; estimated_minutes?: number }
+) {
+  try {
+    const res = await fetch(`${getApiBase()}/order-status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId, status, ...extra }),
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      return { error: { message: text } };
+    }
+    return { error: null };
+  } catch (e: unknown) {
+    return { error: { message: e instanceof Error ? e.message : 'Network error' } };
+  }
 }
 
 export async function updateOrderExtras(orderId: string, extra: { accepted_at?: string; estimated_minutes?: number }) {
-  return await supabase.from('orders').update(extra).eq('id', orderId);
+  try {
+    const res = await fetch(`${getApiBase()}/order-status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId, ...extra }),
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      return { error: { message: text } };
+    }
+    return { error: null };
+  } catch (e: unknown) {
+    return { error: { message: e instanceof Error ? e.message : 'Network error' } };
+  }
 }
