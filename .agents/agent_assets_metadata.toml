@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "ygT-5Pt-0wqU8KNqGWdB-"
+uri = "file://screenshots/01-login.jpg"
+type = "image"
+title = "Tela de Login — UP Empresas"
