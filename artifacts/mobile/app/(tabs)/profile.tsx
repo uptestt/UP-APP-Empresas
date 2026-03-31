@@ -21,6 +21,7 @@ import { Badge } from '../../components/ui/Badge';
 import { updateRestaurant, toggleRestaurantOpen } from '../../services/restaurantService';
 import { signOut } from '../../services/authService';
 import { ImageUploader } from '../../components/ui/ImageUploader';
+import { drawerMenuRef } from '../../components/ui/drawerMenuRef';
 import { Spacing, FontSize, FontWeight, Radius, Shadow } from '../../constants/theme';
 
 const C = {
@@ -112,6 +113,9 @@ export default function ProfileScreen() {
         )}
         <View style={styles.bannerOverlay} />
         <View style={styles.bannerContent}>
+          <Pressable onPress={() => drawerMenuRef.current?.open()} style={styles.hamburgerBtn} hitSlop={8}>
+            <MaterialIcons name="menu" size={26} color="#FFFFFF" />
+          </Pressable>
           <Badge variant={restaurant?.status === 'approved' ? 'approved' : 'pending'} />
         </View>
       </View>
@@ -254,12 +258,16 @@ const styles = StyleSheet.create({
   },
   bannerContent: {
     position: 'absolute',
-    bottom: Spacing.lg,
+    top: Spacing.md,
     left: Spacing.lg,
     right: Spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  hamburgerBtn: {
+    width: 38, height: 38, alignItems: 'center', justifyContent: 'center',
+    borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.35)',
   },
   restaurantName: { color: '#FFFFFF', fontSize: FontSize.xxl, fontWeight: FontWeight.bold, flex: 1, marginRight: 8 },
   toggleCard: {

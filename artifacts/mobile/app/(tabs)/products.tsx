@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,7 @@ import {
   Alert,
   Switch,
   ActivityIndicator,
+  Clipboard,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -22,8 +23,17 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { ImageUploader } from '../../components/ui/ImageUploader';
 import { Product } from '../../services/productsService';
-import { fetchExtras, createExtra, deleteExtra, ProductExtra } from '../../services/extrasService';
+import {
+  fetchExtras,
+  createExtra,
+  updateExtra,
+  deleteExtra,
+  toggleExtraStock,
+  ProductExtra,
+  ExtraType,
+} from '../../services/extrasService';
 import { Spacing, FontSize, FontWeight, Radius, Shadow } from '../../constants/theme';
+import { drawerMenuRef } from '../../components/ui/drawerMenuRef';
 
 const C = {
   bg: '#FFFFFF',
@@ -35,23 +45,23 @@ const C = {
   primary: '#E8581A',
   success: '#22C55E',
   error: '#EF4444',
+  opcao: '#7C3AED',
+  adicional: '#E8581A',
 };
 
 const CATEGORIES = [
-  'Lanches',
-  'Pizzas',
-  'Pratos',
-  'Bebidas',
-  'Sobremesas',
-  'Entradas',
-  'Porcoes',
-  'Combos',
-  'Salgados',
-  'Outros',
+  'Lanches', 'Pizzas', 'Pratos', 'Bebidas', 'Sobremesas',
+  'Entradas', 'Porcoes', 'Combos', 'Salgados', 'Outros',
 ];
 
 const EMPTY_FORM = { name: '', description: '', price: '', image_url: '', category: '', active: true };
-type ExtraLocal = { id?: string; name: string; price: string; saved: boolean };
+
+type ExtraLocal = ProductExtra & { saved: boolean; priceStr: string };
+type ExtraEditState = { id?: string; name: string; priceStr: string; type: ExtraType; image_url: string };
+
+const EMPTY_EXTRA_FORM: ExtraEditState = { name: '', priceStr: '', type: 'adicional', image_url: '' };
+
+const MIGRATION_SQL = `ALTER TABLE product_extras\n  ADD COLUMN IF NOT EXISTS type text DEFAULT 'adicional' NOT NULL,\n  ADD COLUMN IF NOT EXISTS image_url text,\n  ADD COLUMN IF NOT EXISTS in_stock boolean DEFAULT true NOT NULL;`;
 
 export default function ProductsScreen() {
   const insets = useSafeAreaInsets();
@@ -66,16 +76,21 @@ export default function ProductsScreen() {
 
   const [extras, setExtras] = useState<ExtraLocal[]>([]);
   const [loadingExtras, setLoadingExtras] = useState(false);
-  const [newExtra, setNewExtra] = useState({ name: '', price: '' });
   const [addingExtra, setAddingExtra] = useState(false);
+  const [extraForm, setExtraForm] = useState<ExtraEditState>(EMPTY_EXTRA_FORM);
   const [savingExtra, setSavingExtra] = useState(false);
+
+  const [editingExtra, setEditingExtra] = useState<ExtraLocal | null>(null);
+  const [editExtraForm, setEditExtraForm] = useState<ExtraEditState>(EMPTY_EXTRA_FORM);
+
+  const [migrationWarning, setMigrationWarning] = useState(false);
 
   const openAdd = () => {
     setEditingProduct(null);
     setForm(EMPTY_FORM);
     setExtras([]);
-    setNewExtra({ name: '', price: '' });
     setAddingExtra(false);
+    setExtraForm(EMPTY_EXTRA_FORM);
     setFormError(null);
     setModalVisible(true);
   };
@@ -90,26 +105,30 @@ export default function ProductsScreen() {
       category: product.category || '',
       active: product.active,
     });
-    setNewExtra({ name: '', price: '' });
     setAddingExtra(false);
+    setExtraForm(EMPTY_EXTRA_FORM);
+    setEditingExtra(null);
+    setFormError(null);
     setModalVisible(true);
 
     setLoadingExtras(true);
-    const { data } = await fetchExtras(product.id);
-    setExtras((data || []).map((e) => ({ id: e.id, name: e.name, price: String(e.price), saved: true })));
+    const { data, error } = await fetchExtras(product.id);
+    if (!error && data) {
+      setExtras(data.map((e) => ({
+        ...e,
+        type: (e.type as ExtraType) || 'adicional',
+        in_stock: e.in_stock !== false,
+        priceStr: String(e.price),
+        saved: true,
+      })));
+    }
     setLoadingExtras(false);
   };
 
   const handleSave = async () => {
     setFormError(null);
-    if (!form.name.trim()) {
-      setFormError('O nome do produto é obrigatório.');
-      return;
-    }
-    if (!form.price.trim() || isNaN(parseFloat(form.price))) {
-      setFormError('Informe um preço válido.');
-      return;
-    }
+    if (!form.name.trim()) { setFormError('O nome do produto é obrigatório.'); return; }
+    if (!form.price.trim() || isNaN(parseFloat(form.price))) { setFormError('Informe um preço válido.'); return; }
     if (!restaurant) return;
     setSaving(true);
 
@@ -123,24 +142,14 @@ export default function ProductsScreen() {
       active: form.active,
     };
 
-    console.log('[Products] Salvando produto:', JSON.stringify(payload));
-
     if (editingProduct) {
       const { error } = await editProduct(editingProduct.id, payload);
-      if (error) {
-        console.error('[Products] Erro ao editar:', error);
-        setSaving(false);
-        setFormError(error.message || 'Erro ao salvar. Tente novamente.');
-        return;
-      }
+      if (error) { setSaving(false); setFormError(error.message || 'Erro ao salvar.'); return; }
     } else {
       const result = await addProduct(payload as Omit<Product, 'id' | 'created_at'>);
-      if (result?.error) {
-        console.error('[Products] Erro ao criar:', result.error);
-        setSaving(false);
-        setFormError(result.error.message || 'Erro ao salvar. Tente novamente.');
-        return;
-      }
+      if (result?.error) { setSaving(false); setFormError(result.error.message || 'Erro ao salvar.'); return; }
+      // Reload to get the new product's ID for extras
+      await refresh();
     }
 
     setSaving(false);
@@ -149,55 +158,113 @@ export default function ProductsScreen() {
   };
 
   const handleAddExtra = async () => {
-    if (!newExtra.name.trim() || !newExtra.price.trim()) {
-      Alert.alert('Atenção', 'Nome e preço do adicional são obrigatórios');
+    if (!extraForm.name.trim()) {
+      Alert.alert('Atenção', 'O nome do opcional é obrigatório.');
       return;
     }
     if (!editingProduct) {
-      Alert.alert('Atenção', 'Salve o produto primeiro antes de adicionar extras');
+      Alert.alert('Atenção', 'Salve o produto primeiro antes de adicionar opcionais.');
       return;
     }
     setSavingExtra(true);
-    const { data, error } = await createExtra({
+
+    const payload = {
       product_id: editingProduct.id,
-      name: newExtra.name.trim(),
-      price: parseFloat(newExtra.price) || 0,
-    });
-    setSavingExtra(false);
-    if (error || !data) return;
-    setExtras((prev) => [...prev, { id: (data as ProductExtra).id, name: (data as ProductExtra).name, price: String((data as ProductExtra).price), saved: true }]);
-    setNewExtra({ name: '', price: '' });
+      name: extraForm.name.trim(),
+      price: parseFloat(extraForm.priceStr) || 0,
+      type: extraForm.type,
+      image_url: extraForm.image_url || undefined,
+      in_stock: true,
+    };
+
+    const { data, error } = await createExtra(payload as any);
+
+    if (error) {
+      const errMsg = String(error.message || '');
+      if (errMsg.includes('column') || errMsg.includes('does not exist')) {
+        setMigrationWarning(true);
+      } else {
+        Alert.alert('Erro', errMsg || 'Não foi possível salvar o opcional.');
+      }
+      setSavingExtra(false);
+      return;
+    }
+
+    if (data) {
+      const created = data as ProductExtra;
+      setExtras((prev) => [
+        ...prev,
+        { ...created, type: extraForm.type, in_stock: true, priceStr: String(created.price), saved: true },
+      ]);
+    }
+
+    setExtraForm(EMPTY_EXTRA_FORM);
     setAddingExtra(false);
+    setSavingExtra(false);
   };
 
-  const handleDeleteExtra = async (extra: ExtraLocal, index: number) => {
-    if (extra.id) {
-      await deleteExtra(extra.id);
+  const handleSaveEditExtra = async () => {
+    if (!editingExtra) return;
+    setSavingExtra(true);
+
+    const updates = {
+      name: editExtraForm.name.trim(),
+      price: parseFloat(editExtraForm.priceStr) || 0,
+      type: editExtraForm.type,
+      image_url: editExtraForm.image_url || null,
+    };
+
+    const { error } = await updateExtra(editingExtra.id, updates as any);
+    if (error) {
+      Alert.alert('Erro', 'Não foi possível salvar as alterações.');
+    } else {
+      setExtras((prev) =>
+        prev.map((e) =>
+          e.id === editingExtra.id
+            ? { ...e, ...updates, priceStr: String(updates.price) }
+            : e
+        )
+      );
     }
-    setExtras((prev) => prev.filter((_, i) => i !== index));
+    setEditingExtra(null);
+    setSavingExtra(false);
+  };
+
+  const handleToggleStock = async (extra: ExtraLocal) => {
+    const newState = !extra.in_stock;
+    setExtras((prev) => prev.map((e) => e.id === extra.id ? { ...e, in_stock: newState } : e));
+    await toggleExtraStock(extra.id, newState);
+  };
+
+  const handleDeleteExtra = async (extra: ExtraLocal) => {
+    Alert.alert('Remover opcional', `Deseja remover "${extra.name}"?`, [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Remover', style: 'destructive', onPress: async () => {
+          await deleteExtra(extra.id);
+          setExtras((prev) => prev.filter((e) => e.id !== extra.id));
+        }
+      },
+    ]);
   };
 
   const handleDeleteProduct = (product: Product) => {
-    if (Platform.OS === 'web') {
-      if (window.confirm(`Excluir "${product.name}"?`)) removeProduct(product.id);
-    } else {
-      Alert.alert('Excluir Produto', `Deseja excluir "${product.name}"?`, [
-        { text: 'Cancelar', style: 'cancel' },
-        { text: 'Excluir', style: 'destructive', onPress: () => removeProduct(product.id) },
-      ]);
-    }
-  };
-
-  const extrasCount = (productId: string) => {
-    return 0;
+    Alert.alert('Excluir Produto', `Deseja excluir "${product.name}"?`, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Excluir', style: 'destructive', onPress: () => removeProduct(product.id) },
+    ]);
   };
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
+      {/* Header */}
       <View style={styles.header}>
-        <View>
+        <Pressable onPress={() => drawerMenuRef.current?.open()} style={styles.hamburgerBtn} hitSlop={8}>
+          <MaterialIcons name="menu" size={26} color={C.text} />
+        </Pressable>
+        <View style={styles.headerCenter}>
           <Text style={styles.title}>Cardápio</Text>
-          <Text style={styles.subtitle}>{products.length} {products.length === 1 ? 'item' : 'itens'} cadastrados</Text>
+          <Text style={styles.subtitle}>{products.length} {products.length === 1 ? 'item' : 'itens'}</Text>
         </View>
         <Pressable onPress={openAdd} style={styles.addBtn}>
           <MaterialIcons name="add" size={18} color="#FFFFFF" />
@@ -221,7 +288,6 @@ export default function ProductsScreen() {
                 <MaterialIcons name="restaurant" size={28} color={C.textMuted} />
               </View>
             )}
-
             <View style={styles.productInfo}>
               <View style={styles.productNameRow}>
                 <Text style={styles.productName} numberOfLines={1}>{item.name}</Text>
@@ -232,27 +298,15 @@ export default function ProductsScreen() {
                 )}
               </View>
               {item.description ? (
-                <Text style={styles.productDesc} numberOfLines={2}>{item.description}</Text>
+                <Text style={styles.productDesc} numberOfLines={1}>{item.description}</Text>
               ) : null}
-
               {item.product_extras && item.product_extras.length > 0 && (
                 <View style={styles.extrasPreview}>
                   <Text style={styles.extrasPreviewTitle}>
-                    <MaterialIcons name="add-circle-outline" size={11} color={C.primary} />{' '}
-                    Adicionais ({item.product_extras.length})
+                    {item.product_extras.length} {item.product_extras.length === 1 ? 'opcional' : 'opcionais'}
                   </Text>
-                  {item.product_extras.slice(0, 3).map((ex) => (
-                    <View key={ex.id} style={styles.extrasPreviewRow}>
-                      <Text style={styles.extrasPreviewName} numberOfLines={1}>{ex.name}</Text>
-                      <Text style={styles.extrasPreviewPrice}>+R$ {Number(ex.price).toFixed(2)}</Text>
-                    </View>
-                  ))}
-                  {item.product_extras.length > 3 && (
-                    <Text style={styles.extrasPreviewMore}>+{item.product_extras.length - 3} mais</Text>
-                  )}
                 </View>
               )}
-
               <View style={styles.productPriceRow}>
                 <Text style={styles.productPrice}>R$ {Number(item.price).toFixed(2)}</Text>
                 {item.category ? (
@@ -262,21 +316,13 @@ export default function ProductsScreen() {
                 ) : null}
               </View>
             </View>
-
             <View style={styles.productActions}>
               <Switch
                 value={item.active}
-                onValueChange={() => editProduct(item.id, { active: !item.active })}
+                onValueChange={(_val) => { editProduct(item.id, { active: !item.active }); }}
                 trackColor={{ false: C.border, true: C.primary + '60' }}
                 thumbColor={item.active ? C.primary : C.textMuted}
               />
-              <Pressable
-                onPress={() => handleDeleteProduct(item)}
-                style={styles.iconBtn}
-                hitSlop={8}
-              >
-                <MaterialIcons name="delete-outline" size={18} color={C.error} />
-              </Pressable>
             </View>
           </Pressable>
         )}
@@ -292,12 +338,9 @@ export default function ProductsScreen() {
         }
       />
 
-      {/* Modal Add/Edit */}
+      {/* Product Add/Edit Modal */}
       <Modal visible={modalVisible} animationType="slide" presentationStyle="pageSheet">
-        <KeyboardAvoidingView
-          style={styles.modalContainer}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        >
+        <KeyboardAvoidingView style={styles.modalContainer} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>{editingProduct ? 'Editar Produto' : 'Novo Produto'}</Text>
             <Pressable onPress={() => { setModalVisible(false); refresh(); }} hitSlop={8}>
@@ -306,6 +349,26 @@ export default function ProductsScreen() {
           </View>
 
           <ScrollView style={styles.modalContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            {/* Aviso de migração do banco */}
+            {migrationWarning && (
+              <View style={styles.migrationWarning}>
+                <MaterialIcons name="warning" size={20} color="#92400E" />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.migrationWarningTitle}>Configuração do banco necessária</Text>
+                  <Text style={styles.migrationWarningText}>
+                    Para usar fotos e tipos nos opcionais, rode este SQL no Supabase Dashboard → SQL Editor:
+                  </Text>
+                  <Pressable
+                    style={styles.migrationSql}
+                    onPress={() => { Clipboard.setString(MIGRATION_SQL); Alert.alert('Copiado!', 'SQL copiado para área de transferência'); }}
+                  >
+                    <Text style={styles.migrationSqlText}>{MIGRATION_SQL}</Text>
+                  </Pressable>
+                  <Text style={styles.migrationHint}>Toque no SQL acima para copiar</Text>
+                </View>
+              </View>
+            )}
+
             {/* Foto */}
             <ImageUploader
               label="Foto do produto"
@@ -343,9 +406,7 @@ export default function ProductsScreen() {
 
             {/* Categoria */}
             <View style={styles.categorySection}>
-              <Text style={styles.categoryLabel}>
-                Categoria <Text style={styles.required}>*</Text>
-              </Text>
+              <Text style={styles.categoryLabel}>Categoria <Text style={styles.required}>*</Text></Text>
               <View style={styles.categoryGrid}>
                 {CATEGORIES.map((cat) => {
                   const selected = form.category === cat;
@@ -355,9 +416,7 @@ export default function ProductsScreen() {
                       onPress={() => setForm({ ...form, category: cat })}
                       style={[styles.categoryChip, selected && styles.categoryChipSelected]}
                     >
-                      <Text style={[styles.categoryChipText, selected && styles.categoryChipTextSelected]}>
-                        {cat}
-                      </Text>
+                      <Text style={[styles.categoryChipText, selected && styles.categoryChipTextSelected]}>{cat}</Text>
                     </Pressable>
                   );
                 })}
@@ -392,18 +451,18 @@ export default function ProductsScreen() {
               style={styles.saveBtn}
             />
 
-            {/* Adicionais — só para produtos já existentes */}
+            {/* ──── OPCIONAIS (Adicionais e Opções) ──── */}
             {editingProduct && (
               <View style={styles.extrasSection}>
                 <View style={styles.extrasSectionHeader}>
                   <View>
-                    <Text style={styles.extrasSectionTitle}>Adicionais</Text>
-                    <Text style={styles.extrasSectionSub}>Opções extras que o cliente pode escolher</Text>
+                    <Text style={styles.extrasSectionTitle}>Opcionais</Text>
+                    <Text style={styles.extrasSectionSub}>Adicionais e opções para o cliente escolher</Text>
                   </View>
-                  {!addingExtra && (
-                    <Pressable onPress={() => setAddingExtra(true)} style={styles.addExtraBtn}>
+                  {!addingExtra && !editingExtra && (
+                    <Pressable onPress={() => { setAddingExtra(true); setExtraForm(EMPTY_EXTRA_FORM); }} style={styles.addExtraBtn}>
                       <MaterialIcons name="add" size={18} color={C.primary} />
-                      <Text style={styles.addExtraBtnText}>Adicionar</Text>
+                      <Text style={styles.addExtraBtnText}>Novo</Text>
                     </Pressable>
                   )}
                 </View>
@@ -413,42 +472,203 @@ export default function ProductsScreen() {
                 ) : (
                   <>
                     {extras.length === 0 && !addingExtra && (
-                      <Text style={styles.extrasEmpty}>Nenhum adicional cadastrado</Text>
+                      <Text style={styles.extrasEmpty}>Nenhum opcional cadastrado</Text>
                     )}
 
-                    {extras.map((extra, index) => (
-                      <View key={extra.id || index} style={styles.extraItem}>
-                        <MaterialIcons name="add-circle-outline" size={18} color={C.primary} />
-                        <Text style={styles.extraName} numberOfLines={1}>{extra.name}</Text>
-                        <Text style={styles.extraPrice}>
-                          {Number(extra.price) > 0 ? `+ R$ ${Number(extra.price).toFixed(2)}` : 'Grátis'}
-                        </Text>
-                        <Pressable onPress={() => handleDeleteExtra(extra, index)} hitSlop={8}>
-                          <MaterialIcons name="delete-outline" size={18} color={C.error} />
-                        </Pressable>
-                      </View>
+                    {/* Lista de extras */}
+                    {extras.map((extra) => (
+                      editingExtra?.id === extra.id ? (
+                        /* Edit form inline */
+                        <View key={extra.id} style={styles.extraEditCard}>
+                          <Text style={styles.extraEditTitle}>Editando opcional</Text>
+
+                          {/* Tipo */}
+                          <View style={styles.typeRow}>
+                            <Pressable
+                              onPress={() => setEditExtraForm((f) => ({ ...f, type: 'adicional' }))}
+                              style={[styles.typeChip, editExtraForm.type === 'adicional' && styles.typeChipActiveAdic]}
+                            >
+                              <Text style={[styles.typeChipText, editExtraForm.type === 'adicional' && { color: '#FFFFFF' }]}>+ Adicional</Text>
+                            </Pressable>
+                            <Pressable
+                              onPress={() => setEditExtraForm((f) => ({ ...f, type: 'opcao' }))}
+                              style={[styles.typeChip, editExtraForm.type === 'opcao' && styles.typeChipActiveOpc]}
+                            >
+                              <Text style={[styles.typeChipText, editExtraForm.type === 'opcao' && { color: '#FFFFFF' }]}>☰ Opções</Text>
+                            </Pressable>
+                          </View>
+
+                          {/* Foto do opcional */}
+                          <ImageUploader
+                            label="Foto do opcional"
+                            value={editExtraForm.image_url}
+                            folder="extras"
+                            onUpload={(url) => setEditExtraForm((f) => ({ ...f, image_url: url }))}
+                            height={120}
+                            placeholder="Foto (opcional)"
+                          />
+
+                          <Input
+                            label="Nome"
+                            value={editExtraForm.name}
+                            onChangeText={(v) => setEditExtraForm((f) => ({ ...f, name: v }))}
+                            placeholder="Ex: Queijo extra, Ponto da carne..."
+                          />
+                          <Input
+                            label={editExtraForm.type === 'opcao' ? 'Preço (R$) — 0 para grátis' : 'Preço adicional (R$)'}
+                            value={editExtraForm.priceStr}
+                            onChangeText={(v) => setEditExtraForm((f) => ({ ...f, priceStr: v }))}
+                            keyboardType="decimal-pad"
+                            placeholder="0.00"
+                            leftIcon="attach-money"
+                          />
+                          <View style={styles.addExtraActions}>
+                            <Pressable onPress={() => setEditingExtra(null)} style={styles.cancelExtraBtn}>
+                              <Text style={styles.cancelExtraBtnText}>Cancelar</Text>
+                            </Pressable>
+                            <Button
+                              label={savingExtra ? 'Salvando...' : 'Salvar'}
+                              onPress={handleSaveEditExtra}
+                              loading={savingExtra}
+                              size="sm"
+                              style={styles.confirmExtraBtn}
+                            />
+                          </View>
+                        </View>
+                      ) : (
+                        /* Extra item card */
+                        <View key={extra.id} style={[styles.extraItem, !extra.in_stock && styles.extraItemOutOfStock]}>
+                          {/* Foto pequena */}
+                          {extra.image_url ? (
+                            <Image source={{ uri: extra.image_url }} style={styles.extraImage} contentFit="cover" />
+                          ) : (
+                            <View style={styles.extraImagePlaceholder}>
+                              <MaterialIcons name="fastfood" size={16} color={C.textMuted} />
+                            </View>
+                          )}
+
+                          <View style={styles.extraInfo}>
+                            <View style={styles.extraNameRow}>
+                              <Text style={[styles.extraName, !extra.in_stock && { color: C.textMuted }]} numberOfLines={1}>
+                                {extra.name}
+                              </Text>
+                              <View style={[
+                                styles.extraTypeBadge,
+                                { backgroundColor: extra.type === 'opcao' ? '#EDE9FE' : '#FFF3EE' }
+                              ]}>
+                                <Text style={[
+                                  styles.extraTypeBadgeText,
+                                  { color: extra.type === 'opcao' ? C.opcao : C.adicional }
+                                ]}>
+                                  {extra.type === 'opcao' ? 'Opção' : 'Adicional'}
+                                </Text>
+                              </View>
+                            </View>
+                            <Text style={styles.extraPrice}>
+                              {Number(extra.price) > 0 ? `+ R$ ${Number(extra.price).toFixed(2)}` : 'Grátis'}
+                            </Text>
+                          </View>
+
+                          {/* Toggle estoque */}
+                          <Pressable
+                            onPress={() => handleToggleStock(extra)}
+                            style={[styles.stockToggle, { backgroundColor: extra.in_stock ? '#DCFCE7' : '#FEF9C3' }]}
+                            hitSlop={8}
+                          >
+                            <MaterialIcons
+                              name={extra.in_stock ? 'check-circle' : 'pause-circle-filled'}
+                              size={18}
+                              color={extra.in_stock ? '#16A34A' : '#CA8A04'}
+                            />
+                          </Pressable>
+
+                          {/* Editar */}
+                          <Pressable
+                            onPress={() => {
+                              setEditingExtra(extra);
+                              setEditExtraForm({
+                                id: extra.id,
+                                name: extra.name,
+                                priceStr: String(extra.price),
+                                type: extra.type || 'adicional',
+                                image_url: extra.image_url || '',
+                              });
+                              setAddingExtra(false);
+                            }}
+                            hitSlop={8}
+                            style={styles.iconBtn}
+                          >
+                            <MaterialIcons name="edit" size={16} color={C.textSecondary} />
+                          </Pressable>
+
+                          {/* Deletar */}
+                          <Pressable onPress={() => handleDeleteExtra(extra)} hitSlop={8} style={styles.iconBtnDanger}>
+                            <MaterialIcons name="delete-outline" size={16} color={C.error} />
+                          </Pressable>
+                        </View>
+                      )
                     ))}
 
+                    {/* Formulário novo opcional */}
                     {addingExtra && (
                       <View style={styles.addExtraForm}>
+                        <Text style={styles.addExtraFormTitle}>Novo opcional</Text>
+
+                        {/* Tipo: Adicional ou Opções */}
+                        <Text style={styles.typeLabel}>Tipo</Text>
+                        <View style={styles.typeRow}>
+                          <Pressable
+                            onPress={() => setExtraForm((f) => ({ ...f, type: 'adicional' }))}
+                            style={[styles.typeChip, extraForm.type === 'adicional' && styles.typeChipActiveAdic]}
+                          >
+                            <MaterialIcons name="add-circle-outline" size={14} color={extraForm.type === 'adicional' ? '#FFFFFF' : C.adicional} />
+                            <Text style={[styles.typeChipText, extraForm.type === 'adicional' && { color: '#FFFFFF' }]}>Adicional</Text>
+                          </Pressable>
+                          <Pressable
+                            onPress={() => setExtraForm((f) => ({ ...f, type: 'opcao' }))}
+                            style={[styles.typeChip, extraForm.type === 'opcao' && styles.typeChipActiveOpc]}
+                          >
+                            <MaterialIcons name="list" size={14} color={extraForm.type === 'opcao' ? '#FFFFFF' : C.opcao} />
+                            <Text style={[styles.typeChipText, extraForm.type === 'opcao' && { color: '#FFFFFF' }]}>Opções</Text>
+                          </Pressable>
+                        </View>
+
+                        {/* Descrição do tipo */}
+                        <Text style={styles.typeHint}>
+                          {extraForm.type === 'adicional'
+                            ? 'Adicional: cliente pode acrescentar ao pedido (ex: bacon, queijo extra)'
+                            : 'Opções: cliente escolhe uma opção (ex: ponto da carne, tamanho)'}
+                        </Text>
+
+                        {/* Foto do opcional */}
+                        <ImageUploader
+                          label="Foto do opcional (opcional)"
+                          value={extraForm.image_url}
+                          folder="extras"
+                          onUpload={(url) => setExtraForm((f) => ({ ...f, image_url: url }))}
+                          height={110}
+                          placeholder="Toque para adicionar foto"
+                        />
+
                         <Input
-                          label="Nome do adicional"
-                          value={newExtra.name}
-                          onChangeText={(v) => setNewExtra({ ...newExtra, name: v })}
-                          placeholder="Ex: Queijo extra, Bacon"
-                          leftIcon="add-circle-outline"
+                          label="Nome do opcional *"
+                          value={extraForm.name}
+                          onChangeText={(v) => setExtraForm((f) => ({ ...f, name: v }))}
+                          placeholder={extraForm.type === 'adicional' ? 'Ex: Bacon, Queijo extra' : 'Ex: Mal passado, Bem passado'}
+                          leftIcon={extraForm.type === 'adicional' ? 'add-circle-outline' : 'list'}
                         />
                         <Input
-                          label="Preço (R$) — 0 para grátis"
-                          value={newExtra.price}
-                          onChangeText={(v) => setNewExtra({ ...newExtra, price: v })}
+                          label={extraForm.type === 'opcao' ? 'Preço (R$) — 0 para grátis' : 'Preço adicional (R$) *'}
+                          value={extraForm.priceStr}
+                          onChangeText={(v) => setExtraForm((f) => ({ ...f, priceStr: v }))}
                           keyboardType="decimal-pad"
                           placeholder="0.00"
                           leftIcon="attach-money"
                         />
+
                         <View style={styles.addExtraActions}>
                           <Pressable
-                            onPress={() => { setAddingExtra(false); setNewExtra({ name: '', price: '' }); }}
+                            onPress={() => { setAddingExtra(false); setExtraForm(EMPTY_EXTRA_FORM); }}
                             style={styles.cancelExtraBtn}
                           >
                             <Text style={styles.cancelExtraBtnText}>Cancelar</Text>
@@ -457,8 +677,8 @@ export default function ProductsScreen() {
                             label={savingExtra ? 'Salvando...' : 'Confirmar'}
                             onPress={handleAddExtra}
                             loading={savingExtra}
-                            style={styles.confirmExtraBtn}
                             size="sm"
+                            style={styles.confirmExtraBtn}
                           />
                         </View>
                       </View>
@@ -471,7 +691,7 @@ export default function ProductsScreen() {
             {!editingProduct && (
               <View style={styles.extrasNote}>
                 <MaterialIcons name="info-outline" size={16} color={C.textMuted} />
-                <Text style={styles.extrasNoteText}>Salve o produto para adicionar adicionais</Text>
+                <Text style={styles.extrasNoteText}>Salve o produto para adicionar opcionais</Text>
               </View>
             )}
 
@@ -487,234 +707,180 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: C.bg },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: C.border,
+    gap: 12,
   },
+  hamburgerBtn: {
+    width: 40, height: 40, alignItems: 'center', justifyContent: 'center',
+    borderRadius: 10, backgroundColor: C.surface,
+  },
+  headerCenter: { flex: 1 },
   title: { color: C.text, fontSize: FontSize.xxl, fontWeight: FontWeight.bold },
-  subtitle: { color: C.textSecondary, fontSize: FontSize.sm, marginTop: 2 },
+  subtitle: { color: C.textSecondary, fontSize: FontSize.sm, marginTop: 1 },
   addBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: C.primary,
-    borderRadius: Radius.full,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    ...Shadow.lg,
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: C.primary, borderRadius: Radius.full,
+    paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, ...Shadow.lg,
   },
   addBtnText: { color: '#FFFFFF', fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
   list: { padding: Spacing.md, paddingBottom: Spacing.xl },
   listEmpty: { flexGrow: 1 },
   productCard: {
-    flexDirection: 'row',
-    backgroundColor: C.bg,
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
-    marginBottom: Spacing.md,
-    borderWidth: 1,
-    borderColor: C.border,
-    alignItems: 'center',
-    ...Shadow.sm,
+    flexDirection: 'row', backgroundColor: C.bg, borderRadius: Radius.lg,
+    padding: Spacing.md, marginBottom: Spacing.md, borderWidth: 1,
+    borderColor: C.border, alignItems: 'center', ...Shadow.sm,
   },
   unavailableCard: { opacity: 0.5 },
   productImage: { width: 72, height: 72, borderRadius: Radius.md },
   productImagePlaceholder: {
-    width: 72,
-    height: 72,
-    borderRadius: Radius.md,
-    backgroundColor: C.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: 72, height: 72, borderRadius: Radius.md,
+    backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center',
   },
   productInfo: { flex: 1, marginHorizontal: Spacing.md },
   productNameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   productName: { color: C.text, fontSize: FontSize.md, fontWeight: FontWeight.semibold, flexShrink: 1 },
-  unavailableBadge: {
-    backgroundColor: '#FEE2E2',
-    borderRadius: Radius.full,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
+  unavailableBadge: { backgroundColor: '#FEE2E2', borderRadius: Radius.full, paddingHorizontal: 6, paddingVertical: 2 },
   unavailableBadgeText: { color: C.error, fontSize: 10, fontWeight: FontWeight.semibold },
-  productDesc: { color: C.textMuted, fontSize: FontSize.xs, marginTop: 2, lineHeight: 18 },
+  productDesc: { color: C.textMuted, fontSize: FontSize.xs, marginTop: 2 },
   extrasPreview: {
-    marginTop: 6,
-    backgroundColor: C.primary + '0D',
-    borderRadius: Radius.sm,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    gap: 2,
+    marginTop: 4, backgroundColor: C.primary + '12', borderRadius: Radius.sm,
+    paddingHorizontal: 7, paddingVertical: 3, alignSelf: 'flex-start',
   },
-  extrasPreviewTitle: {
-    color: C.primary,
-    fontSize: 10,
-    fontWeight: FontWeight.bold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-    marginBottom: 3,
-  },
-  extrasPreviewRow: {
-    flexDirection: 'row' as const,
-    justifyContent: 'space-between' as const,
-    alignItems: 'center' as const,
-  },
-  extrasPreviewName: {
-    flex: 1,
-    color: C.textSecondary,
-    fontSize: 11,
-  },
-  extrasPreviewPrice: {
-    color: C.primary,
-    fontSize: 11,
-    fontWeight: FontWeight.semibold,
-  },
-  extrasPreviewMore: {
-    color: C.textMuted,
-    fontSize: 10,
-    marginTop: 2,
-  },
+  extrasPreviewTitle: { color: C.primary, fontSize: 11, fontWeight: FontWeight.semibold },
+  productPriceRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4, flexWrap: 'wrap' },
   productPrice: { color: C.primary, fontSize: FontSize.md, fontWeight: FontWeight.bold },
-  productActions: { alignItems: 'center', gap: 10 },
-  iconBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: '#FEF2F2',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  productActions: { alignItems: 'center' },
+  categoryBadge: { backgroundColor: C.surface, borderRadius: Radius.full, paddingHorizontal: 6, paddingVertical: 2, borderWidth: 1, borderColor: C.border },
+  categoryBadgeText: { fontSize: 10, color: C.textSecondary },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.xl, paddingVertical: 60 },
   emptyTitle: { color: C.textSecondary, fontSize: FontSize.lg, fontWeight: FontWeight.semibold, marginTop: Spacing.md, textAlign: 'center' },
   emptyText: { color: C.textMuted, fontSize: FontSize.sm, marginTop: 4, textAlign: 'center' },
   emptyBtn: { marginTop: Spacing.xl, minWidth: 200 },
   modalContainer: { flex: 1, backgroundColor: C.bg },
   modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: Spacing.lg,
-    borderBottomWidth: 1,
-    borderBottomColor: C.border,
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    padding: Spacing.lg, borderBottomWidth: 1, borderBottomColor: C.border,
   },
   modalTitle: { color: C.text, fontSize: FontSize.xl, fontWeight: FontWeight.bold },
   modalContent: { padding: Spacing.lg },
   switchRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: C.surface,
-    borderRadius: Radius.md,
-    padding: Spacing.md,
-    marginBottom: Spacing.md,
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    backgroundColor: C.surface, borderRadius: Radius.md, padding: Spacing.md, marginBottom: Spacing.md,
   },
   switchLabel: { color: C.text, fontSize: FontSize.md, fontWeight: FontWeight.medium },
   switchHint: { color: C.textMuted, fontSize: FontSize.xs, marginTop: 2 },
   saveBtn: { marginBottom: Spacing.xl },
   formErrorBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#FEE2E2',
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: '#FECACA',
-    padding: Spacing.md,
-    marginBottom: Spacing.md,
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: '#FEE2E2', borderRadius: Radius.md, borderWidth: 1,
+    borderColor: '#FECACA', padding: Spacing.md, marginBottom: Spacing.md,
   },
   formErrorText: { flex: 1, color: '#991B1B', fontSize: FontSize.sm },
-  extrasSection: {
-    borderTopWidth: 1,
-    borderTopColor: C.border,
-    paddingTop: Spacing.lg,
-    marginTop: Spacing.sm,
-  },
-  extrasSectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: Spacing.md,
-  },
-  extrasSectionTitle: { color: C.text, fontSize: FontSize.lg, fontWeight: FontWeight.bold },
-  extrasSectionSub: { color: C.textMuted, fontSize: FontSize.xs, marginTop: 2 },
-  addExtraBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 6,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: C.primary,
-  },
-  addExtraBtnText: { color: C.primary, fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
-  extrasEmpty: { color: C.textMuted, fontSize: FontSize.sm, textAlign: 'center', paddingVertical: Spacing.md },
-  extraItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: C.surface,
-    borderRadius: Radius.md,
-    padding: Spacing.md,
-    marginBottom: Spacing.sm,
-  },
-  extraName: { flex: 1, color: C.text, fontSize: FontSize.sm, fontWeight: FontWeight.medium },
-  extraPrice: { color: C.primary, fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
-  addExtraForm: {
-    backgroundColor: C.surface,
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
-    marginTop: Spacing.sm,
-    borderWidth: 1,
-    borderColor: C.border,
-    borderStyle: 'dashed',
-  },
-  addExtraActions: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'center', justifyContent: 'flex-end', marginTop: 4 },
-  cancelExtraBtn: { paddingHorizontal: Spacing.md, paddingVertical: 8 },
-  cancelExtraBtnText: { color: C.textSecondary, fontSize: FontSize.sm },
-  confirmExtraBtn: { minWidth: 100 },
   categorySection: { marginBottom: Spacing.md },
   categoryLabel: { fontSize: 14, color: C.text, fontWeight: FontWeight.medium, marginBottom: 8 },
   required: { color: C.error },
   categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   categoryChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: Radius.full,
-    borderWidth: 1.5,
-    borderColor: C.border,
-    backgroundColor: C.surface,
+    paddingHorizontal: 12, paddingVertical: 8, borderRadius: Radius.full,
+    borderWidth: 1.5, borderColor: C.border, backgroundColor: C.surface,
   },
-  categoryChipSelected: {
-    borderColor: C.primary,
-    backgroundColor: C.primary + '15',
-  },
+  categoryChipSelected: { borderColor: C.primary, backgroundColor: C.primary + '15' },
   categoryChipText: { fontSize: FontSize.sm, color: C.textSecondary, fontWeight: FontWeight.medium },
   categoryChipTextSelected: { color: C.primary, fontWeight: FontWeight.bold },
-  productPriceRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4, flexWrap: 'wrap' },
-  categoryBadge: {
-    backgroundColor: C.surface,
-    borderRadius: Radius.full,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderWidth: 1,
-    borderColor: C.border,
+
+  // Extras section
+  extrasSection: { borderTopWidth: 1, borderTopColor: C.border, paddingTop: Spacing.lg, marginTop: Spacing.sm },
+  extrasSectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: Spacing.md },
+  extrasSectionTitle: { color: C.text, fontSize: FontSize.lg, fontWeight: FontWeight.bold },
+  extrasSectionSub: { color: C.textMuted, fontSize: FontSize.xs, marginTop: 2 },
+  addExtraBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    paddingHorizontal: Spacing.sm, paddingVertical: 6,
+    borderRadius: Radius.md, borderWidth: 1.5, borderColor: C.primary,
   },
-  categoryBadgeText: { fontSize: 10, color: C.textSecondary },
+  addExtraBtnText: { color: C.primary, fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
+  extrasEmpty: { color: C.textMuted, fontSize: FontSize.sm, textAlign: 'center', paddingVertical: Spacing.md },
+
+  extraItem: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: C.surface, borderRadius: Radius.md,
+    padding: 10, marginBottom: Spacing.sm,
+    borderWidth: 1, borderColor: C.border,
+  },
+  extraItemOutOfStock: { opacity: 0.65 },
+  extraImage: { width: 44, height: 44, borderRadius: 8 },
+  extraImagePlaceholder: {
+    width: 44, height: 44, borderRadius: 8,
+    backgroundColor: C.border, alignItems: 'center', justifyContent: 'center',
+  },
+  extraInfo: { flex: 1 },
+  extraNameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  extraName: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, color: C.text, flexShrink: 1 },
+  extraTypeBadge: { borderRadius: Radius.full, paddingHorizontal: 6, paddingVertical: 2 },
+  extraTypeBadgeText: { fontSize: 10, fontWeight: FontWeight.bold },
+  extraPrice: { color: C.primary, fontSize: 12, marginTop: 2 },
+  stockToggle: { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: {
+    width: 30, height: 30, borderRadius: 6,
+    backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: C.border,
+  },
+  iconBtnDanger: {
+    width: 30, height: 30, borderRadius: 6,
+    backgroundColor: '#FEF2F2', alignItems: 'center', justifyContent: 'center',
+  },
+
+  // Edit card
+  extraEditCard: {
+    backgroundColor: '#F0F9FF', borderRadius: Radius.lg,
+    padding: Spacing.md, marginBottom: Spacing.sm,
+    borderWidth: 1.5, borderColor: '#BAE6FD',
+  },
+  extraEditTitle: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: '#0369A1', marginBottom: 12 },
+
+  // Add form
+  addExtraForm: {
+    backgroundColor: C.surface, borderRadius: Radius.lg,
+    padding: Spacing.md, marginTop: Spacing.sm,
+    borderWidth: 1, borderColor: C.border, borderStyle: 'dashed',
+  },
+  addExtraFormTitle: { fontSize: FontSize.md, fontWeight: FontWeight.bold, color: C.text, marginBottom: 12 },
+  typeLabel: { fontSize: 13, color: C.text, fontWeight: FontWeight.medium, marginBottom: 8 },
+  typeRow: { flexDirection: 'row', gap: 10, marginBottom: 8 },
+  typeChip: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    paddingVertical: 10, borderRadius: Radius.md,
+    borderWidth: 1.5, borderColor: C.border, backgroundColor: C.bg,
+  },
+  typeChipActiveAdic: { backgroundColor: C.adicional, borderColor: C.adicional },
+  typeChipActiveOpc: { backgroundColor: C.opcao, borderColor: C.opcao },
+  typeChipText: { fontSize: 13, fontWeight: FontWeight.semibold, color: C.textSecondary },
+  typeHint: { fontSize: 11, color: C.textMuted, marginBottom: 12, lineHeight: 16 },
+  addExtraActions: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'center', justifyContent: 'flex-end', marginTop: 4 },
+  cancelExtraBtn: { paddingHorizontal: Spacing.md, paddingVertical: 8 },
+  cancelExtraBtnText: { color: C.textSecondary, fontSize: FontSize.sm },
+  confirmExtraBtn: { minWidth: 100 },
   extrasNote: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: Spacing.lg,
-    backgroundColor: C.surface,
-    borderRadius: Radius.md,
-    padding: Spacing.md,
+    flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: Spacing.lg,
+    backgroundColor: C.surface, borderRadius: Radius.md, padding: Spacing.md,
   },
   extrasNoteText: { color: C.textMuted, fontSize: FontSize.sm },
+
+  // Migration warning
+  migrationWarning: {
+    flexDirection: 'row', gap: 10, backgroundColor: '#FEF3C7',
+    borderRadius: Radius.md, padding: Spacing.md, marginBottom: Spacing.md,
+    borderWidth: 1, borderColor: '#FDE68A',
+  },
+  migrationWarningTitle: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, color: '#92400E', marginBottom: 4 },
+  migrationWarningText: { fontSize: 12, color: '#78350F', marginBottom: 8 },
+  migrationSql: {
+    backgroundColor: '#1E293B', borderRadius: 6, padding: 10, marginBottom: 4,
+  },
+  migrationSqlText: { fontSize: 11, color: '#7DD3FC', fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
+  migrationHint: { fontSize: 10, color: '#92400E' },
 });

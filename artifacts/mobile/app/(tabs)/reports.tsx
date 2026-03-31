@@ -16,6 +16,7 @@ import { useFocusEffect } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { fetchAllOrders, ReportOrder } from '../../services/reportsService';
 import { supabase } from '../../services/supabase';
+import { drawerMenuRef } from '../../components/ui/drawerMenuRef';
 import { Spacing, FontSize, FontWeight, Radius, Shadow } from '../../constants/theme';
 
 const C = {
@@ -169,7 +170,10 @@ export default function ReportsScreen() {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Financeiro</Text>
+        <Pressable onPress={() => drawerMenuRef.current?.open()} hitSlop={8} style={styles.hamburgerBtn}>
+          <MaterialIcons name="menu" size={26} color={C.text} />
+        </Pressable>
+        <Text style={[styles.headerTitle, { flex: 1 }]}>Financeiro</Text>
         <Pressable onPress={load} style={styles.refreshBtn} hitSlop={8}>
           <MaterialIcons name="refresh" size={22} color={C.primary} />
         </Pressable>
@@ -419,12 +423,16 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: C.bg },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: C.border,
+    gap: 12,
+  },
+  hamburgerBtn: {
+    width: 40, height: 40, alignItems: 'center', justifyContent: 'center',
+    borderRadius: 10, backgroundColor: C.surface,
   },
   headerTitle: { color: C.text, fontSize: FontSize.xxl, fontWeight: FontWeight.bold },
   refreshBtn: {

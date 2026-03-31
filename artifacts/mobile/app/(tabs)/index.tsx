@@ -26,6 +26,7 @@ import { fetchTodayEarnings, DailyEarnings } from '../../services/reportsService
 import { requestNotificationPermission, showNewOrderNotification } from '../../services/notificationService';
 import { orderToastRef } from '../../components/ui/orderToastRef';
 import { useNotificationSound } from '../../hooks/useNotificationSound';
+import { drawerMenuRef } from '../../components/ui/drawerMenuRef';
 import { Spacing, FontSize, FontWeight, Radius, Shadow } from '../../constants/theme';
 
 const C = {
@@ -352,6 +353,9 @@ export default function OrdersScreen() {
       <View style={styles.topBar}>
         {/* Row 1: title + status */}
         <View style={styles.topRow}>
+          <Pressable onPress={() => drawerMenuRef.current?.open()} hitSlop={10} style={styles.hamburgerBtn}>
+            <MaterialIcons name="menu" size={26} color="#FFFFFF" />
+          </Pressable>
           <Text style={styles.headerTitle}>Pedidos</Text>
           <View style={[styles.statusPill, { backgroundColor: restaurant?.is_open ? 'rgba(34,197,94,0.25)' : 'rgba(239,68,68,0.25)' }]}>
             <View style={[styles.statusDot, { backgroundColor: restaurant?.is_open ? '#22C55E' : '#EF4444' }]} />
@@ -461,6 +465,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 10,
+  },
+  hamburgerBtn: {
+    width: 36, height: 36, alignItems: 'center', justifyContent: 'center',
+    borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.15)',
   },
   headerTitle: { color: '#FFFFFF', fontSize: FontSize.xl, fontWeight: FontWeight.bold },
   topRowRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -712,4 +721,6 @@ const styles = StyleSheet.create({
     backgroundColor: C.surface,
   },
   modalActions: { flexDirection: 'row', gap: Spacing.sm },
+  noItemsHint: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 },
+  noItemsHintText: { color: C.textMuted, fontSize: FontSize.xs },
 });
