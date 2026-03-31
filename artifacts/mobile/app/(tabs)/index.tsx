@@ -381,7 +381,6 @@ export default function OrdersScreen() {
           </View>
           <View style={styles.earningsCardRight}>
             <Text style={styles.earningsCardMeta}>{earnings.count} pedido{earnings.count !== 1 ? 's' : ''}</Text>
-            <Text style={styles.earningsCardComm}>-{earnings.commissionPct}% comissão</Text>
           </View>
         </View>
       </View>
