@@ -26,7 +26,7 @@ export interface DailyEarnings {
   count: number;
 }
 
-const REVENUE_STATUSES = ['accepted', 'preparing', 'ready', 'delivering', 'delivered'];
+const REVENUE_STATUSES = ['preparing', 'ready', 'delivering', 'delivered'];
 
 export async function fetchAllOrders(restaurantId: string) {
   // 1. Fetch orders

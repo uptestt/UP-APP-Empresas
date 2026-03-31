@@ -26,7 +26,7 @@ export interface Order {
   id: string;
   restaurant_id: string;
   created_at: string;
-  status: 'pending' | 'accepted' | 'preparing' | 'ready' | 'delivering' | 'delivered' | 'cancelled';
+  status: 'pending' | 'preparing' | 'ready' | 'delivering' | 'delivered' | 'cancelled';
   total: number;
   delivery_fee?: number;
   driver_id?: string;
@@ -38,11 +38,10 @@ export interface Order {
 
 const STATUS_PRIORITY: Record<string, number> = {
   pending: 0,
-  accepted: 1,
-  preparing: 2,
-  ready: 3,
-  delivering: 4,
-  cancelled: 5,
+  preparing: 1,
+  ready: 2,
+  delivering: 3,
+  cancelled: 4,
 };
 
 export function sortOrders(orders: Order[]): Order[] {

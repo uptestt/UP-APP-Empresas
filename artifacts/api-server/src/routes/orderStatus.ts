@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { createClient } from "@supabase/supabase-js";
+import { logger } from "../lib/logger";
 
 const router = Router();
 
@@ -21,17 +22,27 @@ router.patch("/order-status", async (req, res) => {
   if (accepted_at !== undefined) updatePayload.accepted_at = accepted_at;
   if (estimated_minutes !== undefined) updatePayload.estimated_minutes = estimated_minutes;
 
-  const { error } = await supabase
+  if (Object.keys(updatePayload).length === 0) {
+    res.status(400).json({ error: "Nothing to update" });
+    return;
+  }
+
+  logger.info({ orderId, updatePayload }, "Updating order status");
+
+  const { error, data } = await supabase
     .from("orders")
     .update(updatePayload)
-    .eq("id", orderId);
+    .eq("id", orderId)
+    .select("id, status");
 
   if (error) {
+    logger.error({ error, orderId, updatePayload }, "Failed to update order");
     res.status(500).json({ error: error.message });
     return;
   }
 
-  res.json({ success: true });
+  logger.info({ orderId, data }, "Order updated successfully");
+  res.json({ success: true, data });
 });
 
 export default router;

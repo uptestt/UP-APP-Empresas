@@ -73,12 +73,12 @@ function OrderCard({ order, onAction }: { order: Order; onAction: (id: string, s
   const pulse = useRef(new Animated.Value(1)).current;
   const elapsed = useElapsedTimer(order.accepted_at || order.created_at);
   const [expanded, setExpanded] = useState(
-    ['pending', 'accepted', 'preparing', 'ready'].includes(order.status)
+    ['pending', 'preparing', 'ready'].includes(order.status)
   );
 
   // Auto-expand whenever the order advances to an actionable status
   useEffect(() => {
-    if (['pending', 'accepted', 'preparing', 'ready'].includes(order.status)) {
+    if (['pending', 'preparing', 'ready'].includes(order.status)) {
       setExpanded(true);
     }
   }, [order.status]);
@@ -128,7 +128,7 @@ function OrderCard({ order, onAction }: { order: Order; onAction: (id: string, s
           </Text>
         </View>
 
-        {(order.status === 'preparing' || order.status === 'accepted') && (
+        {order.status === 'preparing' && (
           <View style={styles.timerBadge}>
             <MaterialIcons name="timer" size={12} color={C.textMuted} />
             <Text style={styles.timerText}>{formatElapsed(elapsed)}</Text>
@@ -144,7 +144,7 @@ function OrderCard({ order, onAction }: { order: Order; onAction: (id: string, s
         />
       </Pressable>
 
-      {expanded && hasETA && (order.status === 'preparing' || order.status === 'accepted') && (
+      {expanded && hasETA && order.status === 'preparing' && (
         <View style={[styles.etaBanner, etaExpired && styles.etaBannerLate]}>
           <MaterialIcons name="schedule" size={14} color={etaExpired ? C.error : C.warning} />
           <Text style={[styles.etaText, etaExpired && { color: C.error }]}>
@@ -230,15 +230,6 @@ function OrderCard({ order, onAction }: { order: Order; onAction: (id: string, s
             style={[styles.actionBtn, styles.flex1]}
           />
         </View>
-      )}
-
-      {order.status === 'accepted' && (
-        <Button
-          label="Iniciar Preparo"
-          onPress={() => onAction(order.id, 'preparing')}
-          size="sm"
-          style={{ backgroundColor: '#7C3AED' }}
-        />
       )}
 
       {order.status === 'preparing' && (
@@ -331,7 +322,7 @@ export default function OrdersScreen() {
     const orderId = acceptModal.orderId;
     const mins = parseInt(estMinutes) || 30;
     setAcceptModal(null); // close modal immediately
-    await changeStatus(orderId, 'accepted', {
+    await changeStatus(orderId, 'preparing', {
       accepted_at: new Date().toISOString(),
       estimated_minutes: mins,
     });
@@ -339,9 +330,9 @@ export default function OrdersScreen() {
   };
 
   const TABS = [
-    { key: 'all',        label: 'Todos',  icon: 'receipt-long',    color: C.primary,    statuses: ['pending','accepted','preparing','ready','delivering'] },
+    { key: 'all',        label: 'Todos',  icon: 'receipt-long',    color: C.primary,    statuses: ['pending','preparing','ready','delivering'] },
     { key: 'pending',    label: 'Novos',  icon: 'notifications',   color: C.warning,    statuses: ['pending'] },
-    { key: 'preparing',  label: 'Preparo',icon: 'restaurant',      color: '#7C3AED',    statuses: ['accepted','preparing'] },
+    { key: 'preparing',  label: 'Preparo',icon: 'restaurant',      color: '#7C3AED',    statuses: ['preparing'] },
     { key: 'ready',      label: 'Prontos',icon: 'check-circle',    color: C.success,    statuses: ['ready'] },
     { key: 'delivering', label: 'Entrega',icon: 'delivery-dining', color: C.delivering, statuses: ['delivering'] },
   ] as const;
@@ -350,7 +341,7 @@ export default function OrdersScreen() {
 
   const activeTabDef = TABS.find(t => t.key === activeTab) ?? TABS[0];
   const filteredOrders = activeTab === 'all'
-    ? orders.filter(o => ['pending','accepted','preparing','ready','delivering'].includes(o.status))
+    ? orders.filter(o => ['pending','preparing','ready','delivering'].includes(o.status))
     : orders.filter(o => activeTabDef.statuses.includes(o.status as any));
 
   const countFor = (statuses: readonly string[]) => orders.filter(o => statuses.includes(o.status)).length;
@@ -388,7 +379,7 @@ export default function OrdersScreen() {
       {/* ── Filter tabs ── */}
       <View style={styles.tabsWrapper}>
         {TABS.map((tab) => {
-          const count = tab.key === 'all' ? countFor(['pending','accepted','preparing','ready','delivering']) : countFor(tab.statuses);
+          const count = tab.key === 'all' ? countFor(['pending','preparing','ready','delivering']) : countFor(tab.statuses);
           const active = activeTab === tab.key;
           return (
             <Pressable

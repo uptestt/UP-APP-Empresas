@@ -33,7 +33,6 @@ const C = {
 
 const STATUS_LABEL: Record<string, { label: string; color: string; bg: string }> = {
   pending:    { label: 'Pendente',   color: '#92400E', bg: '#FEF3C7' },
-  accepted:   { label: 'Aceito',     color: '#1E40AF', bg: '#DBEAFE' },
   preparing:  { label: 'Preparando', color: '#6D28D9', bg: '#EDE9FE' },
   ready:      { label: 'Pronto',     color: '#166534', bg: '#DCFCE7' },
   delivering: { label: 'Em Entrega', color: '#C2410C', bg: '#FFF7ED' },
@@ -41,7 +40,7 @@ const STATUS_LABEL: Record<string, { label: string; color: string; bg: string }>
   cancelled:  { label: 'Cancelado',  color: '#991B1B', bg: '#FEE2E2' },
 };
 
-const REVENUE_STATUSES = ['accepted', 'preparing', 'ready', 'delivering', 'delivered'];
+const REVENUE_STATUSES = ['preparing', 'ready', 'delivering', 'delivered'];
 
 type Period = 'today' | 'week' | 'month' | 'all';
 const PERIOD_TABS: { key: Period; label: string }[] = [
