@@ -11,6 +11,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   FlatList,
+  ActivityIndicator,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -64,12 +65,51 @@ export default function ProfileScreen() {
     description: '',
     category: '',
     address: '',
+    numero: '',
     phone: '',
     ownerPhone: '',
     banner_url: '',
   });
+  const [cep, setCep] = useState('');
+  const [cepLoading, setCepLoading] = useState(false);
+  const [cepOk, setCepOk] = useState(false);
   const [saving, setSaving] = useState(false);
   const [toggling, setToggling] = useState(false);
+
+  const formatCep = (text: string) => {
+    const digits = text.replace(/\D/g, '').slice(0, 8);
+    if (digits.length > 5) return digits.slice(0, 5) + '-' + digits.slice(5);
+    return digits;
+  };
+
+  const handleCepChange = async (text: string) => {
+    const formatted = formatCep(text);
+    setCep(formatted);
+    setCepOk(false);
+    const digits = formatted.replace(/\D/g, '');
+    if (digits.length === 8) {
+      setCepLoading(true);
+      try {
+        const res = await fetch(`https://viacep.com.br/ws/${digits}/json/`);
+        const data = await res.json();
+        if (!data.erro) {
+          const street = [data.logradouro, data.bairro, data.localidade, data.uf]
+            .filter(Boolean).join(', ');
+          setForm((prev) => ({ ...prev, address: street }));
+          setCepOk(true);
+        } else {
+          setForm((prev) => ({ ...prev, address: '' }));
+          Alert.alert('CEP não encontrado', 'Verifique e tente novamente.');
+        }
+      } catch {
+        setForm((prev) => ({ ...prev, address: '' }));
+      } finally {
+        setCepLoading(false);
+      }
+    } else {
+      setForm((prev) => ({ ...prev, address: '' }));
+    }
+  };
 
   const handleToggleOpen = async () => {
     if (!restaurant) return;
@@ -80,11 +120,14 @@ export default function ProfileScreen() {
   };
 
   const openEdit = () => {
+    setCep('');
+    setCepOk(false);
     setForm({
       name:        restaurant?.name        || '',
       description: restaurant?.description || '',
       category:    restaurant?.category    || '',
       address:     restaurant?.address     || '',
+      numero:      '',
       phone:       restaurant?.phone       || '',
       ownerPhone:  profile?.phone          || '',
       banner_url:  restaurant?.banner_url  || '',
@@ -100,15 +143,18 @@ export default function ProfileScreen() {
     }
     setSaving(true);
 
+    const composedAddress = [form.address.trim(), form.numero.trim()]
+      .filter(Boolean).join(', nº ');
+
     const [restRes, userRes] = await Promise.all([
       // Save restaurant data
       updateRestaurant(restaurant.id, {
         name:        form.name.trim(),
-        description: form.description.trim() || undefined,
-        category:    form.category.trim()    || undefined,
-        address:     form.address.trim()     || undefined,
-        phone:       form.phone.trim()       || undefined,
-        banner_url:  form.banner_url.trim()  || undefined,
+        description: form.description.trim()  || undefined,
+        category:    form.category.trim()     || undefined,
+        address:     composedAddress           || undefined,
+        phone:       form.phone.trim()         || undefined,
+        banner_url:  form.banner_url.trim()    || undefined,
       }),
       // Save owner personal phone to users table
       form.ownerPhone.trim()
@@ -168,14 +214,6 @@ export default function ProfileScreen() {
             style={StyleSheet.absoluteFillObject}
           />
         )}
-
-        {/* Avatar — always shows initials, no image inside */}
-        <View style={styles.avatarWrap}>
-          <View style={styles.avatarFallback}>
-            <Text style={styles.avatarInitials}>{initials(restaurant?.name)}</Text>
-          </View>
-          <View style={[styles.avatarStatus, { backgroundColor: restaurant?.is_open ? C.success : C.error }]} />
-        </View>
 
         <Text style={styles.heroName} numberOfLines={1}>{restaurant?.name || 'Restaurante'}</Text>
         {restaurant?.category ? (
@@ -296,12 +334,51 @@ export default function ProfileScreen() {
               </Pressable>
             </View>
 
+            {/* CEP auto-fill */}
+            <View style={styles.cepRow}>
+              <View style={{ flex: 1 }}>
+                <Input
+                  label="CEP"
+                  value={cep}
+                  onChangeText={handleCepChange}
+                  placeholder="00000-000"
+                  leftIcon="location-on"
+                  keyboardType="numeric"
+                  maxLength={9}
+                />
+              </View>
+              {cepLoading && (
+                <View style={styles.cepStatus}>
+                  <ActivityIndicator size="small" color={C.primary} />
+                </View>
+              )}
+              {cepOk && !cepLoading && (
+                <View style={styles.cepStatus}>
+                  <MaterialIcons name="check-circle" size={22} color={C.success} />
+                </View>
+              )}
+            </View>
+
+            {form.address ? (
+              <View style={styles.addressBubble}>
+                <MaterialIcons name="place" size={16} color={C.primary} />
+                <Text style={styles.addressBubbleText}>{form.address}</Text>
+              </View>
+            ) : restaurant?.address && !cep ? (
+              <View style={[styles.addressBubble, { backgroundColor: C.surface }]}>
+                <MaterialIcons name="place" size={16} color={C.textMuted} />
+                <Text style={[styles.addressBubbleText, { color: C.textSecondary }]}>
+                  {restaurant.address}
+                </Text>
+              </View>
+            ) : null}
+
             <Input
-              label="Endereço"
-              value={form.address}
-              onChangeText={(v) => setForm({ ...form, address: v })}
-              placeholder="Rua, número, bairro, cidade"
-              leftIcon="location-on"
+              label="Número / Complemento"
+              value={form.numero}
+              onChangeText={(v) => setForm({ ...form, numero: v })}
+              placeholder="Ex: 123, Apto 4"
+              leftIcon="tag"
             />
 
             <Input
@@ -420,24 +497,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingBottom: 28,
     paddingHorizontal: 24,
+    paddingTop: 28,
     overflow: 'hidden',
-    minHeight: 260,
+    minHeight: 200,
   },
   heroOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.42)' },
-  avatarWrap: { position: 'relative', marginBottom: 12 },
-  avatarFallback: {
-    width: 88, height: 88, borderRadius: 44,
-    backgroundColor: 'rgba(255,255,255,0.22)',
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: 3, borderColor: 'rgba(255,255,255,0.6)',
-  },
-  avatarInitials: { fontSize: 30, fontWeight: '800', color: '#FFFFFF' },
-  avatarStatus: {
-    position: 'absolute', bottom: 2, right: 2,
-    width: 20, height: 20, borderRadius: 10,
-    borderWidth: 3, borderColor: '#FFFFFF',
-  },
-  heroName: { fontSize: 24, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.5, textAlign: 'center' },
+  heroName: { fontSize: 28, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.5, textAlign: 'center' },
   heroCategory: { fontSize: 13, color: 'rgba(255,255,255,0.75)', marginTop: 3, fontWeight: '500', letterSpacing: 0.5 },
   heroBadgeRow: { flexDirection: 'row', gap: 10, marginTop: 14, alignItems: 'center' },
   heroPill: {
@@ -530,4 +595,18 @@ const styles = StyleSheet.create({
   catOptionSelected: { borderColor: C.primary, backgroundColor: C.primary + '10' },
   catOptionText: { fontSize: FontSize.md, color: C.text, fontWeight: '500' },
   catOptionTextSelected: { color: C.primary, fontWeight: '700' },
+
+  // CEP
+  cepRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  cepStatus: {
+    marginTop: 18, width: 36, height: 44,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  addressBubble: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 8,
+    backgroundColor: C.primary + '12',
+    borderRadius: Radius.md, padding: 12,
+    marginBottom: 14, borderWidth: 1, borderColor: C.primary + '30',
+  },
+  addressBubbleText: { flex: 1, color: C.primary, fontSize: FontSize.sm, lineHeight: 20, fontWeight: '500' },
 });
