@@ -63,6 +63,7 @@ export default function RegisterScreen() {
   const [category, setCategory] = useState('');
   const [cep, setCep] = useState('');
   const [address, setAddress] = useState('');
+  const [numero, setNumero] = useState('');
   const [cepLoading, setCepLoading] = useState(false);
   const [cepOk, setCepOk] = useState(false);
 
@@ -143,7 +144,7 @@ export default function RegisterScreen() {
         email: email.trim(),
         restaurant_name: restaurantName.trim(),
         description: description.trim(),
-        address: address.trim(),
+        address: [address.trim(), numero.trim()].filter(Boolean).join(', nº '),
         cep: cep.replace(/\D/g, ''),
         category: category,
         phone: phone.trim() || null,
@@ -309,6 +310,15 @@ export default function RegisterScreen() {
               <Text style={styles.addressBubbleText}>{address}</Text>
             </View>
           ) : null}
+
+          {/* Número / Complemento */}
+          <Input
+            label="Número / Complemento"
+            value={numero}
+            onChangeText={setNumero}
+            placeholder="Ex: 123, Apto 4"
+            leftIcon="tag"
+          />
         </View>
 
         <Button

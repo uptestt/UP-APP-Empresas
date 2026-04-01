@@ -36,46 +36,20 @@ async function sendExpoPush(tokens: string[], title: string, body: string, data?
 }
 
 export async function sendNewOrderNotification(restaurantId: string, orderNumber?: number) {
-  const { data: tokens, error } = await supabase
+  const { data: restaurant } = await supabase
+    .from("restaurants")
+    .select("owner_id")
+    .eq("id", restaurantId)
+    .single();
+
+  if (!restaurant?.owner_id) return;
+
+  const { data: ownerTokens } = await supabase
     .from("push_tokens")
     .select("token")
-    .in(
-      "user_id",
-      supabase
-        .from("restaurants")
-        .select("owner_id")
-        .eq("id", restaurantId)
-    );
+    .eq("user_id", restaurant.owner_id);
 
-  if (error || !tokens?.length) {
-    const { data: restaurant } = await supabase
-      .from("restaurants")
-      .select("owner_id")
-      .eq("id", restaurantId)
-      .single();
-
-    if (!restaurant?.owner_id) return;
-
-    const { data: ownerTokens } = await supabase
-      .from("push_tokens")
-      .select("token")
-      .eq("user_id", restaurant.owner_id);
-
-    if (!ownerTokens?.length) return;
-
-    const tokenList = ownerTokens.map((t: { token: string }) => t.token).filter(Boolean);
-    if (!tokenList.length) return;
-
-    await sendExpoPush(
-      tokenList,
-      "🍽️ Novo Pedido!",
-      orderNumber ? `Pedido #${orderNumber} chegou. Toque para ver.` : "Você recebeu um novo pedido!",
-      { restaurantId, type: "new_order" }
-    );
-    return;
-  }
-
-  const tokenList = tokens.map((t: { token: string }) => t.token).filter(Boolean);
+  const tokenList = (ownerTokens || []).map((t: { token: string }) => t.token).filter(Boolean);
   if (!tokenList.length) return;
 
   await sendExpoPush(

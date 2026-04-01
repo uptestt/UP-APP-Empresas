@@ -20,7 +20,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../contexts/AuthContext';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
-import { Badge } from '../../components/ui/Badge';
 import {
   updateRestaurant,
   updateUserProfile,
@@ -48,11 +47,6 @@ const CATEGORIES = [
   'Árabe', 'Frutos do Mar', 'Pizzaria', 'Hamburguer', 'Padaria',
   'Saudável', 'Vegana', 'Café', 'Doceria', 'Outros',
 ];
-
-function initials(name?: string) {
-  if (!name) return '?';
-  return name.split(' ').slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-}
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
@@ -191,21 +185,16 @@ export default function ProfileScreen() {
     }
   };
 
-  const approved = restaurant?.status === 'approved';
-
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={{ paddingBottom: 40 }}
       showsVerticalScrollIndicator={false}
     >
-      {/* ── Hero Header ── */}
-      <View style={[styles.hero, { paddingTop: insets.top + 16 }]}>
+      {/* ── Banner foto ── */}
+      <View style={[styles.bannerWrap, { paddingTop: insets.top }]}>
         {restaurant?.banner_url ? (
-          <>
-            <Image source={{ uri: restaurant.banner_url }} style={StyleSheet.absoluteFillObject} contentFit="cover" />
-            <View style={styles.heroOverlay} />
-          </>
+          <Image source={{ uri: restaurant.banner_url }} style={StyleSheet.absoluteFillObject} contentFit="cover" />
         ) : (
           <LinearGradient
             colors={['#BF3E0A', '#E8581A', '#F97316']}
@@ -214,21 +203,20 @@ export default function ProfileScreen() {
             style={StyleSheet.absoluteFillObject}
           />
         )}
-
-        <Text style={styles.heroName} numberOfLines={1}>{restaurant?.name || 'Restaurante'}</Text>
-        {restaurant?.category ? (
-          <Text style={styles.heroCategory}>{restaurant.category}</Text>
-        ) : null}
-
-        <View style={styles.heroBadgeRow}>
-          <Badge variant={approved ? 'approved' : 'pending'} />
-          <View style={[styles.heroPill, { backgroundColor: restaurant?.is_open ? 'rgba(34,197,94,0.25)' : 'rgba(239,68,68,0.2)' }]}>
-            <View style={[styles.heroPillDot, { backgroundColor: restaurant?.is_open ? C.success : C.error }]} />
-            <Text style={[styles.heroPillText, { color: restaurant?.is_open ? C.success : C.error }]}>
-              {restaurant?.is_open ? 'Aberto' : 'Fechado'}
-            </Text>
-          </View>
+        <View style={styles.bannerTopRow}>
+          <MaterialIcons name="restaurant" size={32} color="rgba(255,255,255,0.5)" />
         </View>
+      </View>
+
+      {/* ── Nome abaixo da foto ── */}
+      <View style={styles.nameCard}>
+        <Text style={styles.heroName} numberOfLines={2}>{restaurant?.name || 'Restaurante'}</Text>
+        {restaurant?.address ? (
+          <View style={styles.addressRow}>
+            <MaterialIcons name="location-on" size={13} color={C.textMuted} />
+            <Text style={styles.addressText} numberOfLines={1}>{restaurant.address}</Text>
+          </View>
+        ) : null}
       </View>
 
       {/* ── Open/Close Toggle ── */}
@@ -255,11 +243,9 @@ export default function ProfileScreen() {
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Informações do restaurante</Text>
         <View style={styles.infoCard}>
-          <InfoRow icon="restaurant"  label="Nome"      value={restaurant?.name        || '—'} />
+          <InfoRow icon="restaurant"  label="Nome"      value={restaurant?.name    || '—'} />
           <View style={styles.divider} />
-          <InfoRow icon="category"    label="Categoria" value={restaurant?.category    || '—'} />
-          <View style={styles.divider} />
-          <InfoRow icon="location-on" label="Endereço"  value={restaurant?.address     || '—'} />
+          <InfoRow icon="location-on" label="Endereço"  value={restaurant?.address || '—'} />
           {restaurant?.phone ? (
             <>
               <View style={styles.divider} />
@@ -492,25 +478,36 @@ function InfoRow({ icon, label, value }: {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: C.bg },
 
-  // Hero
-  hero: {
-    alignItems: 'center',
-    paddingBottom: 28,
-    paddingHorizontal: 24,
-    paddingTop: 28,
+  // Banner foto
+  bannerWrap: {
+    height: 200,
     overflow: 'hidden',
-    minHeight: 200,
+    backgroundColor: C.primary,
   },
-  heroOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.42)' },
-  heroName: { fontSize: 28, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.5, textAlign: 'center' },
-  heroCategory: { fontSize: 13, color: 'rgba(255,255,255,0.75)', marginTop: 3, fontWeight: '500', letterSpacing: 0.5 },
-  heroBadgeRow: { flexDirection: 'row', gap: 10, marginTop: 14, alignItems: 'center' },
-  heroPill: {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
-    borderRadius: 20, paddingHorizontal: 12, paddingVertical: 5,
+  bannerTopRow: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  heroPillDot: { width: 7, height: 7, borderRadius: 4 },
-  heroPillText: { fontSize: 12, fontWeight: '700' },
+  // Nome abaixo da foto
+  nameCard: {
+    backgroundColor: C.bg,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: 20,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
+  },
+  heroName: {
+    fontSize: 30,
+    fontWeight: '900',
+    color: C.text,
+    letterSpacing: -1,
+    lineHeight: 34,
+    marginBottom: 6,
+  },
+  addressRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  addressText: { fontSize: 12, color: C.textMuted, flex: 1, fontWeight: '500' },
 
   // Toggle
   toggleCard: {
