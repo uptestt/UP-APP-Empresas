@@ -20,6 +20,7 @@ import { Input } from '../../components/ui/Input';
 import { Badge } from '../../components/ui/Badge';
 import { updateRestaurant, toggleRestaurantOpen } from '../../services/restaurantService';
 import { signOut } from '../../services/authService';
+import { unregisterPushToken } from '../../services/pushTokenService';
 import { ImageUploader } from '../../components/ui/ImageUploader';
 import { Spacing, FontSize, FontWeight, Radius, Shadow } from '../../constants/theme';
 
@@ -37,7 +38,7 @@ const C = {
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
-  const { profile, restaurant, refreshRestaurant } = useAuth();
+  const { profile, restaurant, refreshRestaurant, session } = useAuth();
 
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [form, setForm] = useState({
@@ -74,14 +75,20 @@ export default function ProfileScreen() {
   };
 
   const handleLogout = async () => {
+    const doSignOut = async () => {
+      if (session?.user?.id) {
+        await unregisterPushToken(session.user.id);
+      }
+      await signOut();
+    };
     if (Platform.OS === 'web') {
       if (window.confirm('Deseja sair da sua conta?')) {
-        await signOut();
+        await doSignOut();
       }
     } else {
       Alert.alert('Sair', 'Deseja sair da sua conta?', [
         { text: 'Cancelar', style: 'cancel' },
-        { text: 'Sair', style: 'destructive', onPress: async () => await signOut() },
+        { text: 'Sair', style: 'destructive', onPress: doSignOut },
       ]);
     }
   };

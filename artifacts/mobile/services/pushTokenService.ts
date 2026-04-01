@@ -16,29 +16,57 @@ export async function registerPushToken(userId: string) {
       finalStatus = status;
     }
 
-    if (finalStatus !== 'granted') return;
+    if (finalStatus !== 'granted') {
+      console.warn('[Push] Permissão negada — notificações de pedido desativadas');
+      return;
+    }
 
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('orders', {
         name: 'Novos Pedidos',
+        description: 'Alertas de novos pedidos recebidos',
         importance: Notifications.AndroidImportance.MAX,
-        vibrationPattern: [0, 250, 250, 250],
+        vibrationPattern: [0, 300, 200, 300],
         lightColor: '#E8581A',
         sound: 'new-order.wav',
         enableVibrate: true,
         showBadge: true,
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+        bypassDnd: true,
+      });
+      await Notifications.setNotificationChannelAsync('default', {
+        name: 'Geral',
+        importance: Notifications.AndroidImportance.DEFAULT,
+        sound: 'default',
       });
     }
 
     const tokenData = await Notifications.getExpoPushTokenAsync();
     const token = tokenData.data;
+    if (!token) return;
 
-    await supabase
+    const { error } = await supabase
       .from('push_tokens')
       .upsert(
         { user_id: userId, token, platform: Platform.OS, updated_at: new Date().toISOString() },
         { onConflict: 'user_id' }
       );
+
+    if (error) {
+      console.warn('[Push] Erro ao salvar token:', error.message);
+    } else {
+      console.log('[Push] Token registrado:', token.slice(0, 30) + '...');
+    }
+  } catch (err) {
+    console.warn('[Push] Erro:', err);
+  }
+}
+
+export async function unregisterPushToken(userId: string) {
+  try {
+    if (Platform.OS === 'web') return;
+    await supabase.from('push_tokens').delete().eq('user_id', userId);
   } catch {
+    // silently ignore
   }
 }

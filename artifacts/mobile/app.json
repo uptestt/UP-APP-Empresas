@@ -11,14 +11,31 @@
     "splash": {
       "image": "./assets/images/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#E8581A"
     },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.upempresas.mobile",
-      "buildNumber": "1"
+      "buildNumber": "1",
+      "infoPlist": {
+        "UIBackgroundModes": ["remote-notification"],
+        "NSUserTrackingUsageDescription": "Para receber notificações de novos pedidos"
+      }
     },
-    "android": {},
+    "android": {
+      "package": "com.upempresas.mobile",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/icon.png",
+        "backgroundColor": "#E8581A"
+      },
+      "permissions": [
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.VIBRATE",
+        "android.permission.POST_NOTIFICATIONS"
+      ],
+      "useNextNotificationsApi": true
+    },
     "web": {
       "favicon": "./assets/images/icon.png"
     },
@@ -36,7 +53,8 @@
         {
           "icon": "./assets/images/icon.png",
           "color": "#E8581A",
-          "sounds": ["./assets/sounds/new-order.wav"]
+          "sounds": ["./assets/sounds/new-order.wav"],
+          "mode": "production"
         }
       ]
     ],

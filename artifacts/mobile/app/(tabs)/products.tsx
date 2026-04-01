@@ -60,7 +60,7 @@ type ExtraEditState = { id?: string; name: string; priceStr: string; type: Extra
 
 const EMPTY_EXTRA_FORM: ExtraEditState = { name: '', priceStr: '', type: 'adicional', image_url: '' };
 
-const MIGRATION_SQL = `ALTER TABLE product_extras\n  ADD COLUMN IF NOT EXISTS type text DEFAULT 'adicional' NOT NULL,\n  ADD COLUMN IF NOT EXISTS image_url text,\n  ADD COLUMN IF NOT EXISTS in_stock boolean DEFAULT true NOT NULL;`;
+const MIGRATION_SQL = `ALTER TABLE product_extras ADD COLUMN IF NOT EXISTS type text DEFAULT 'adicional' NOT NULL, ADD COLUMN IF NOT EXISTS image_url text, ADD COLUMN IF NOT EXISTS in_stock boolean DEFAULT true NOT NULL;\nALTER TABLE products ADD COLUMN IF NOT EXISTS product_type text DEFAULT 'normal';`;
 
 export default function ProductsScreen() {
   const insets = useSafeAreaInsets();
@@ -103,6 +103,8 @@ export default function ProductsScreen() {
   };
 
   const openEdit = async (product: Product) => {
+    const detectedType: 'normal' | 'opcoes' = product.product_type === 'opcoes' ? 'opcoes' : 'normal';
+    setProductType(detectedType);
     setEditingProduct(product);
     setForm({
       name: product.name,
@@ -121,13 +123,18 @@ export default function ProductsScreen() {
     setLoadingExtras(true);
     const { data, error } = await fetchExtras(product.id);
     if (!error && data) {
-      setExtras(data.map((e) => ({
+      const mapped = data.map((e) => ({
         ...e,
         type: (e.type as ExtraType) || 'adicional',
         in_stock: e.in_stock !== false,
         priceStr: String(e.price),
         saved: true,
-      })));
+      }));
+      setExtras(mapped);
+      // Auto-detect opcoes from extras if product_type not set
+      if (!product.product_type && mapped.some(e => e.type === 'opcao')) {
+        setProductType('opcoes');
+      }
     }
     setLoadingExtras(false);
   };
@@ -135,8 +142,8 @@ export default function ProductsScreen() {
   const handleSave = async () => {
     setFormError(null);
     if (!form.name.trim()) { setFormError('O nome do produto é obrigatório.'); return; }
-    const isOpcoes = productType === 'opcoes' && !editingProduct;
-    if (!isOpcoes && (!form.price.trim() || isNaN(parseFloat(form.price)))) {
+    const isOpcoesProduct = productType === 'opcoes';
+    if (!isOpcoesProduct && (!form.price.trim() || isNaN(parseFloat(form.price)))) {
       setFormError('Informe um preço válido.');
       return;
     }
@@ -147,10 +154,11 @@ export default function ProductsScreen() {
       restaurant_id: restaurant.id,
       name: form.name.trim(),
       description: form.description.trim() || undefined,
-      price: parseFloat(form.price) || 0,
+      price: isOpcoesProduct ? 0 : (parseFloat(form.price) || 0),
       image_url: form.image_url || undefined,
       category: form.category || undefined,
       active: form.active,
+      product_type: productType,
     };
 
     if (editingProduct) {
@@ -307,57 +315,68 @@ export default function ProductsScreen() {
         onRefresh={refresh}
         refreshing={loading}
         renderItem={({ item }) => (
-          <Pressable onPress={() => openEdit(item)} style={[styles.productCard, !item.active && styles.unavailableCard]}>
-            <View style={styles.productImageWrap}>
-              {item.image_url ? (
-                <Image source={{ uri: item.image_url }} style={styles.productImage} contentFit="cover" />
-              ) : (
-                <View style={styles.productImagePlaceholder}>
-                  <MaterialIcons name="restaurant" size={30} color={C.textMuted} />
-                </View>
-              )}
-              {!item.active && (
-                <View style={styles.inactiveOverlay}>
-                  <MaterialIcons name="visibility-off" size={14} color="#fff" />
-                </View>
-              )}
-            </View>
-            <View style={styles.productInfo}>
-              <Text style={styles.productName} numberOfLines={1}>{item.name}</Text>
-              {item.description ? (
-                <Text style={styles.productDesc} numberOfLines={1}>{item.description}</Text>
-              ) : null}
-              <View style={styles.productBadgeRow}>
-                {item.product_extras && item.product_extras.length > 0 && (
-                  <View style={[styles.badge, styles.badgeExtras]}>
-                    <MaterialIcons name="add-circle-outline" size={10} color={C.primary} />
-                    <Text style={[styles.badgeText, { color: C.primary }]}>
-                      {item.product_extras.length} {item.product_extras.length === 1 ? 'opcional' : 'opcionais'}
-                    </Text>
+          <View style={[styles.productCard, !item.active && styles.unavailableCard]}>
+            <Pressable onPress={() => openEdit(item)} style={styles.productCardPressable}>
+              <View style={styles.productImageWrap}>
+                {item.image_url ? (
+                  <Image source={{ uri: item.image_url }} style={styles.productImage} contentFit="cover" />
+                ) : (
+                  <View style={styles.productImagePlaceholder}>
+                    <MaterialIcons name="restaurant" size={30} color={C.textMuted} />
                   </View>
                 )}
-                {item.category ? (
-                  <View style={[styles.badge, styles.badgeCategory]}>
-                    <Text style={[styles.badgeText, { color: C.textSecondary }]}>{item.category}</Text>
+                {!item.active && (
+                  <View style={styles.inactiveOverlay}>
+                    <MaterialIcons name="visibility-off" size={14} color="#fff" />
                   </View>
-                ) : null}
+                )}
               </View>
-              <View style={styles.productPriceRow}>
-                <View style={styles.pricePill}>
-                  <Text style={styles.productPrice}>R$ {Number(item.price).toFixed(2)}</Text>
+              <View style={styles.productInfo}>
+                <View style={styles.productNameTypeRow}>
+                  <Text style={styles.productName} numberOfLines={1}>{item.name}</Text>
+                  {item.product_type === 'opcoes' && (
+                    <View style={[styles.badge, { backgroundColor: '#EEF2FF', borderColor: '#6366F130', borderWidth: 1 }]}>
+                      <MaterialIcons name="tune" size={9} color="#6366F1" />
+                      <Text style={[styles.badgeText, { color: '#6366F1' }]}>Opções</Text>
+                    </View>
+                  )}
                 </View>
+                {item.description ? (
+                  <Text style={styles.productDesc} numberOfLines={1}>{item.description}</Text>
+                ) : null}
+                <View style={styles.productBadgeRow}>
+                  {item.product_extras && item.product_extras.length > 0 && (
+                    <View style={[styles.badge, styles.badgeExtras]}>
+                      <MaterialIcons name="add-circle-outline" size={10} color={C.primary} />
+                      <Text style={[styles.badgeText, { color: C.primary }]}>
+                        {item.product_extras.length} {item.product_extras.length === 1 ? 'opcional' : 'opcionais'}
+                      </Text>
+                    </View>
+                  )}
+                  {item.category ? (
+                    <View style={[styles.badge, styles.badgeCategory]}>
+                      <Text style={[styles.badgeText, { color: C.textSecondary }]}>{item.category}</Text>
+                    </View>
+                  ) : null}
+                </View>
+                {item.product_type !== 'opcoes' && (
+                  <View style={styles.productPriceRow}>
+                    <View style={styles.pricePill}>
+                      <Text style={styles.productPrice}>R$ {Number(item.price).toFixed(2)}</Text>
+                    </View>
+                  </View>
+                )}
               </View>
-            </View>
+            </Pressable>
             <View style={styles.productActions}>
               <Switch
                 value={item.active}
-                onValueChange={(_val) => { editProduct(item.id, { active: !item.active }); }}
+                onValueChange={() => { editProduct(item.id, { active: !item.active }); }}
                 trackColor={{ false: C.border, true: C.primary + '60' }}
                 thumbColor={item.active ? C.primary : C.textMuted}
               />
-              <MaterialIcons name="chevron-right" size={18} color={C.textMuted} style={{ marginTop: 4 }} />
             </View>
-          </Pressable>
+          </View>
         )}
         ListEmptyComponent={
           !loading ? (
@@ -437,14 +456,23 @@ export default function ProductsScreen() {
               multiline
               numberOfLines={3}
             />
-            <Input
-              label="Preço (R$) *"
-              value={form.price}
-              onChangeText={(v) => setForm({ ...form, price: v })}
-              keyboardType="decimal-pad"
-              placeholder="0.00"
-              leftIcon="attach-money"
-            />
+            {productType === 'opcoes' ? (
+              <View style={styles.opcoesPrecoInfo}>
+                <MaterialIcons name="info-outline" size={16} color="#6366F1" />
+                <Text style={styles.opcoesPrecoText}>
+                  O preço é definido em cada opção abaixo. Não é necessário informar um preço geral.
+                </Text>
+              </View>
+            ) : (
+              <Input
+                label="Preço (R$) *"
+                value={form.price}
+                onChangeText={(v) => setForm({ ...form, price: v })}
+                keyboardType="decimal-pad"
+                placeholder="0.00"
+                leftIcon="attach-money"
+              />
+            )}
 
             {/* Categoria */}
             <View style={styles.categorySection}>
@@ -837,10 +865,15 @@ const styles = StyleSheet.create({
   listEmpty: { flexGrow: 1 },
   productCard: {
     flexDirection: 'row', backgroundColor: C.bg, borderRadius: 18,
-    padding: 14, marginBottom: 10, borderWidth: 1,
+    marginBottom: 10, borderWidth: 1,
     borderColor: C.border, alignItems: 'center', ...Shadow.sm,
+    overflow: 'hidden',
+  },
+  productCardPressable: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', padding: 14,
   },
   unavailableCard: { opacity: 0.55 },
+  productNameTypeRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 1 },
   productImageWrap: { position: 'relative' },
   productImage: { width: 80, height: 80, borderRadius: 14 },
   productImagePlaceholder: {
@@ -871,7 +904,16 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   productPrice: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
-  productActions: { alignItems: 'center', gap: 2 },
+  productActions: { alignItems: 'center', justifyContent: 'center', paddingRight: 14 },
+  opcoesPrecoInfo: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 8,
+    backgroundColor: '#F3F0FF', borderRadius: 12,
+    padding: Spacing.md, marginBottom: Spacing.sm,
+    borderWidth: 1, borderColor: '#6366F130',
+  },
+  opcoesPrecoText: {
+    flex: 1, color: '#4F46E5', fontSize: FontSize.sm, lineHeight: 20, fontWeight: '500',
+  },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.xl, paddingVertical: 60 },
   emptyTitle: { color: C.textSecondary, fontSize: FontSize.lg, fontWeight: FontWeight.semibold, marginTop: Spacing.md, textAlign: 'center' },
   emptyText: { color: C.textMuted, fontSize: FontSize.sm, marginTop: 4, textAlign: 'center' },
