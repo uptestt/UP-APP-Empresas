@@ -44,7 +44,7 @@ router.post('/register', async (req, res) => {
     return res.status(500).json({ error: 'Erro ao salvar perfil: ' + userErr.message });
   }
 
-  // 2. Salva restaurante — apenas colunas que existem na tabela
+  // 2. Salva restaurante com todos os dados do formulário
   const { error: restErr } = await supabaseAdmin.from('restaurants').insert({
     user_id,
     name: restaurant_name.trim(),
@@ -52,12 +52,31 @@ router.post('/register', async (req, res) => {
     address: address.trim(),
     cep: cep?.replace(/\D/g, '') || null,
     category: category.trim(),
+    phone: phone?.trim() || null,
+    owner_name: owner_name?.trim() || null,
     status: 'pending',
     is_open: false,
   });
 
   if (restErr) {
-    return res.status(500).json({ error: 'Erro ao salvar restaurante: ' + restErr.message });
+    // Colunas phone/owner_name ainda não existem — salva sem elas
+    if (restErr.message?.includes('phone') || restErr.message?.includes('owner_name')) {
+      const { error: retryErr } = await supabaseAdmin.from('restaurants').insert({
+        user_id,
+        name: restaurant_name.trim(),
+        description: description.trim(),
+        address: address.trim(),
+        cep: cep?.replace(/\D/g, '') || null,
+        category: category.trim(),
+        status: 'pending',
+        is_open: false,
+      });
+      if (retryErr) {
+        return res.status(500).json({ error: 'Erro ao salvar restaurante: ' + retryErr.message });
+      }
+    } else {
+      return res.status(500).json({ error: 'Erro ao salvar restaurante: ' + restErr.message });
+    }
   }
 
   return res.status(201).json({ success: true });
