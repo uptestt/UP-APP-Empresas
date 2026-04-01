@@ -14,6 +14,7 @@ import {
 } from '@expo-google-fonts/inter';
 import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { MaterialIcons } from '@expo/vector-icons';
 import {
   Platform,
   Animated,
@@ -38,32 +39,66 @@ if (Platform.OS !== 'web') {
 
 const { width, height } = Dimensions.get('window');
 const PRIMARY = '#E8581A';
-
 const LOGO_SIZE = 130;
-const RING_BASE = LOGO_SIZE + 20;
+
+// ── Steam wisp component ──
+function SteamWisp({ delay, offsetX, duration, height: h = 60 }: {
+  delay: number;
+  offsetX: number;
+  duration: number;
+  height?: number;
+}) {
+  const anim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const loop = () => {
+      anim.setValue(0);
+      Animated.sequence([
+        Animated.delay(delay),
+        Animated.timing(anim, { toValue: 1, duration, useNativeDriver: true }),
+      ]).start(loop);
+    };
+    loop();
+    return () => anim.stopAnimation();
+  }, []);
+
+  const translateY = anim.interpolate({ inputRange: [0, 1], outputRange: [0, -h] });
+  const translateX = anim.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, offsetX * 0.6, offsetX] });
+  const opacity    = anim.interpolate({ inputRange: [0, 0.15, 0.6, 1], outputRange: [0, 0.7, 0.55, 0] });
+  const scaleX     = anim.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.3, 0.8] });
+
+  return (
+    <Animated.View style={[styles.wisp, { transform: [{ translateY }, { translateX }, { scaleX }], opacity }]} />
+  );
+}
 
 function AppSplash({ visible }: { visible: boolean }) {
-  const fadeAnim      = useRef(new Animated.Value(1)).current;
-  const logoScale     = useRef(new Animated.Value(0.5)).current;
-  const logoOpacity   = useRef(new Animated.Value(0)).current;
-  const pulseAnim     = useRef(new Animated.Value(1)).current;
+  const fadeAnim     = useRef(new Animated.Value(1)).current;
+  const logoScale    = useRef(new Animated.Value(0.5)).current;
+  const logoOpacity  = useRef(new Animated.Value(0)).current;
+  const pulseAnim    = useRef(new Animated.Value(1)).current;
 
-  const ring1Opacity  = useRef(new Animated.Value(0)).current;
-  const ring1Scale    = useRef(new Animated.Value(0.4)).current;
-  const ring2Opacity  = useRef(new Animated.Value(0)).current;
-  const ring2Scale    = useRef(new Animated.Value(0.4)).current;
-  const ring3Opacity  = useRef(new Animated.Value(0)).current;
-  const ring3Scale    = useRef(new Animated.Value(0.4)).current;
+  // Fork slides in from left
+  const forkX        = useRef(new Animated.Value(-width * 0.55)).current;
+  const forkOpacity  = useRef(new Animated.Value(0)).current;
+  const forkRotate   = useRef(new Animated.Value(-15)).current;
 
-  const shineRotate   = useRef(new Animated.Value(0)).current;
-  const shine2Rotate  = useRef(new Animated.Value(0.33)).current;
+  // Spoon slides in from right
+  const spoonX       = useRef(new Animated.Value(width * 0.55)).current;
+  const spoonOpacity = useRef(new Animated.Value(0)).current;
+  const spoonRotate  = useRef(new Animated.Value(15)).current;
 
-  const textOpacity   = useRef(new Animated.Value(0)).current;
-  const dotsAnim      = useRef(new Animated.Value(0)).current;
+  const textOpacity  = useRef(new Animated.Value(0)).current;
+  const dotsAnim     = useRef(new Animated.Value(0)).current;
+
+  // Plate icon scale
+  const plateScale   = useRef(new Animated.Value(0)).current;
+  const plateOpacity = useRef(new Animated.Value(0)).current;
 
   const SPLASH_MIN_MS = 25_000;
   const [show, setShow] = useState(true);
   const [minTimeReady, setMinTimeReady] = useState(false);
+  const [animReady, setAnimReady] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => setMinTimeReady(true), SPLASH_MIN_MS);
@@ -71,42 +106,42 @@ function AppSplash({ visible }: { visible: boolean }) {
   }, []);
 
   useEffect(() => {
+    // Sequence: logo pops in → utensils slide in → plate appears → text
     Animated.sequence([
-      Animated.delay(200),
+      Animated.delay(180),
+      // Logo pops in
       Animated.parallel([
-        Animated.spring(logoScale, { toValue: 1, useNativeDriver: true, tension: 55, friction: 7 }),
-        Animated.timing(logoOpacity, { toValue: 1, duration: 500, useNativeDriver: true }),
+        Animated.spring(logoScale, { toValue: 1, useNativeDriver: true, tension: 65, friction: 7 }),
+        Animated.timing(logoOpacity, { toValue: 1, duration: 450, useNativeDriver: true }),
       ]),
-      Animated.delay(150),
+      Animated.delay(120),
+      // Fork + spoon slide in simultaneously
       Animated.parallel([
-        Animated.timing(ring1Opacity, { toValue: 0.5, duration: 350, useNativeDriver: true }),
-        Animated.spring(ring1Scale, { toValue: 1.3, useNativeDriver: true, tension: 28, friction: 10 }),
+        Animated.spring(forkX, { toValue: -90, useNativeDriver: true, tension: 50, friction: 9 }),
+        Animated.timing(forkOpacity, { toValue: 1, duration: 400, useNativeDriver: true }),
+        Animated.spring(forkRotate, { toValue: -25, useNativeDriver: true, tension: 45, friction: 9 }),
+
+        Animated.spring(spoonX, { toValue: 90, useNativeDriver: true, tension: 50, friction: 9 }),
+        Animated.timing(spoonOpacity, { toValue: 1, duration: 400, useNativeDriver: true }),
+        Animated.spring(spoonRotate, { toValue: 25, useNativeDriver: true, tension: 45, friction: 9 }),
       ]),
+      Animated.delay(80),
+      // Plate + text come in
       Animated.parallel([
-        Animated.timing(ring2Opacity, { toValue: 0.3, duration: 350, useNativeDriver: true }),
-        Animated.spring(ring2Scale, { toValue: 2.0, useNativeDriver: true, tension: 18, friction: 10 }),
-        Animated.timing(ring3Opacity, { toValue: 0.15, duration: 500, useNativeDriver: true }),
-        Animated.spring(ring3Scale, { toValue: 3.0, useNativeDriver: true, tension: 12, friction: 10 }),
-        Animated.timing(textOpacity, { toValue: 1, duration: 600, useNativeDriver: true }),
+        Animated.spring(plateScale, { toValue: 1, useNativeDriver: true, tension: 60, friction: 8 }),
+        Animated.timing(plateOpacity, { toValue: 0.18, duration: 350, useNativeDriver: true }),
+        Animated.timing(textOpacity, { toValue: 1, duration: 500, useNativeDriver: true }),
       ]),
     ]).start(() => {
+      setAnimReady(true);
       // Gentle logo pulse
       Animated.loop(
         Animated.sequence([
-          Animated.timing(pulseAnim, { toValue: 1.07, duration: 1100, useNativeDriver: true }),
+          Animated.timing(pulseAnim, { toValue: 1.06, duration: 1100, useNativeDriver: true }),
           Animated.timing(pulseAnim, { toValue: 1.00, duration: 1100, useNativeDriver: true }),
         ])
       ).start();
-
-      // Rotating shimmer beams
-      Animated.loop(
-        Animated.timing(shineRotate, { toValue: 1, duration: 9000, useNativeDriver: true })
-      ).start();
-      Animated.loop(
-        Animated.timing(shine2Rotate, { toValue: 1.33, duration: 9000, useNativeDriver: true })
-      ).start();
-
-      // Loading dots
+      // Dots
       Animated.loop(
         Animated.timing(dotsAnim, { toValue: 1, duration: 1200, useNativeDriver: false })
       ).start();
@@ -123,32 +158,53 @@ function AppSplash({ visible }: { visible: boolean }) {
 
   if (!show) return null;
 
-  const rotateDeg = shineRotate.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
-  const rotate2Deg = shine2Rotate.interpolate({ inputRange: [0, 1.33], outputRange: ['120deg', '480deg'] });
+  const forkDeg  = forkRotate.interpolate({ inputRange: [-90, 90], outputRange: ['-90deg', '90deg'] });
+  const spoonDeg = spoonRotate.interpolate({ inputRange: [-90, 90], outputRange: ['-90deg', '90deg'] });
 
   return (
     <Animated.View style={[styles.splashContainer, { opacity: fadeAnim }]}>
-      {/* Orange full background */}
       <View style={styles.splashBg} />
 
-      {/* Subtle vignette bottom */}
+      {/* Subtle darker vignette at bottom */}
       <View style={styles.vignette} />
 
-      {/* Expanding rings */}
-      <Animated.View style={[styles.ring3, { opacity: ring3Opacity, transform: [{ scale: ring3Scale }] }]} />
-      <Animated.View style={[styles.ring2, { opacity: ring2Opacity, transform: [{ scale: ring2Scale }] }]} />
-      <Animated.View style={[styles.ring1, { opacity: ring1Opacity, transform: [{ scale: ring1Scale }] }]} />
+      {/* Large background plate icon — very subtle */}
+      <Animated.View style={[styles.plateBg, { opacity: plateOpacity, transform: [{ scale: plateScale }] }]}>
+        <MaterialIcons name="dinner-dining" size={width * 0.85} color="rgba(255,255,255,1)" />
+      </Animated.View>
 
-      {/* Rotating shimmer beams */}
-      <Animated.View style={[styles.shineBeam, { transform: [{ rotate: rotateDeg }] }]} />
-      <Animated.View style={[styles.shineBeam2, { transform: [{ rotate: rotate2Deg }] }]} />
+      {/* Steam wisps rising from just below/behind the logo */}
+      {animReady && (
+        <View style={styles.steamContainer}>
+          <SteamWisp delay={0}    offsetX={-8}  duration={2400} height={70} />
+          <SteamWisp delay={500}  offsetX={6}   duration={2800} height={80} />
+          <SteamWisp delay={900}  offsetX={-5}  duration={2200} height={60} />
+          <SteamWisp delay={1400} offsetX={10}  duration={2600} height={75} />
+          <SteamWisp delay={200}  offsetX={-12} duration={3000} height={65} />
+        </View>
+      )}
 
-      {/* Logo — directly on orange, no white box */}
-      <Animated.View style={[
-        styles.logoWrap,
-        { opacity: logoOpacity, transform: [{ scale: Animated.multiply(logoScale, pulseAnim) }] }
-      ]}>
-        {/* Soft glow halo */}
+      {/* Fork — left */}
+      <Animated.View style={[styles.utensil, styles.utensilLeft, {
+        opacity: forkOpacity,
+        transform: [{ translateX: forkX }, { rotate: forkDeg }],
+      }]}>
+        <MaterialIcons name="restaurant" size={56} color="rgba(255,255,255,0.75)" />
+      </Animated.View>
+
+      {/* Spoon/knife — right */}
+      <Animated.View style={[styles.utensil, styles.utensilRight, {
+        opacity: spoonOpacity,
+        transform: [{ translateX: spoonX }, { rotate: spoonDeg }],
+      }]}>
+        <MaterialIcons name="local-dining" size={56} color="rgba(255,255,255,0.75)" />
+      </Animated.View>
+
+      {/* Logo — center */}
+      <Animated.View style={[styles.logoWrap, {
+        opacity: logoOpacity,
+        transform: [{ scale: Animated.multiply(logoScale, pulseAnim) }],
+      }]}>
         <View style={styles.logoHalo} />
         <Image
           source={require('../assets/images/icon.png')}
@@ -157,7 +213,7 @@ function AppSplash({ visible }: { visible: boolean }) {
         />
       </Animated.View>
 
-      {/* Text + dots */}
+      {/* Brand text + dots */}
       <Animated.View style={[styles.textBlock, { opacity: textOpacity }]}>
         <Text style={styles.splashTitle}>UP Empresas</Text>
         <Text style={styles.splashSubtitle}>Painel do Restaurante</Text>
@@ -188,23 +244,16 @@ function RootNavigator() {
   const responseListener = useRef<Notifications.EventSubscription | null>(null);
 
   useEffect(() => {
-    if (session?.user?.id) {
-      registerPushToken(session.user.id);
-    }
+    if (session?.user?.id) registerPushToken(session.user.id);
   }, [session?.user?.id]);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
-
     notificationListener.current = Notifications.addNotificationReceivedListener(() => {});
-
     responseListener.current = Notifications.addNotificationResponseReceivedListener((response) => {
       const data = response.notification.request.content.data as { type?: string };
-      if (data?.type === 'new_order') {
-        router.push('/(tabs)');
-      }
+      if (data?.type === 'new_order') router.push('/(tabs)');
     });
-
     return () => {
       notificationListener.current?.remove();
       responseListener.current?.remove();
@@ -213,11 +262,9 @@ function RootNavigator() {
 
   useEffect(() => {
     if (loading) return;
-
     const inTabs    = segments[0] === '(tabs)';
     const inAuth    = segments[0] === 'login' || segments[0] === 'register';
     const inPending = segments[0] === 'pending';
-
     if (!session) {
       if (!inAuth) router.replace('/login');
     } else if (isRestaurantApproved(restaurant)) {
@@ -250,9 +297,7 @@ export default function RootLayout() {
   });
 
   useEffect(() => {
-    if (fontsLoaded || fontError) {
-      SplashScreen.hideAsync();
-    }
+    if (fontsLoaded || fontError) SplashScreen.hideAsync();
   }, [fontsLoaded, fontError]);
 
   if (!fontsLoaded && !fontError) return null;
@@ -285,50 +330,43 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    height: height * 0.35,
-    backgroundColor: 'rgba(150,35,0,0.25)',
+    height: height * 0.3,
+    backgroundColor: 'rgba(140,30,0,0.22)',
   },
 
-  // Rings
-  ring1: {
+  // Background plate icon (very subtle watermark)
+  plateBg: {
     position: 'absolute',
-    width: RING_BASE,
-    height: RING_BASE,
-    borderRadius: RING_BASE / 2,
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.8)',
-  },
-  ring2: {
-    position: 'absolute',
-    width: RING_BASE,
-    height: RING_BASE,
-    borderRadius: RING_BASE / 2,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.55)',
-  },
-  ring3: {
-    position: 'absolute',
-    width: RING_BASE,
-    height: RING_BASE,
-    borderRadius: RING_BASE / 2,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
-  // Shimmer beams — thin rotating bars crossing through center
-  shineBeam: {
+  // Steam wisps container — centered just below logo
+  steamContainer: {
     position: 'absolute',
-    width: 1.5,
-    height: height * 0.85,
-    backgroundColor: 'rgba(255,255,255,0.10)',
-    borderRadius: 2,
+    top: height / 2 - LOGO_SIZE / 2 - 10,
+    flexDirection: 'row',
+    gap: 10,
+    alignItems: 'flex-end',
   },
-  shineBeam2: {
+
+  // Wisp: thin white vertical strip
+  wisp: {
+    width: 3,
+    height: 55,
+    backgroundColor: 'rgba(255,255,255,0.65)',
+    borderRadius: 4,
+  },
+
+  // Utensils
+  utensil: {
     position: 'absolute',
-    width: 1.5,
-    height: height * 0.85,
-    backgroundColor: 'rgba(255,255,255,0.07)',
-    borderRadius: 2,
+  },
+  utensilLeft: {
+    top: height / 2 - 28,
+  },
+  utensilRight: {
+    top: height / 2 - 28,
   },
 
   // Logo
@@ -341,9 +379,9 @@ const styles = StyleSheet.create({
   },
   logoHalo: {
     position: 'absolute',
-    width: LOGO_SIZE + 48,
-    height: LOGO_SIZE + 48,
-    borderRadius: (LOGO_SIZE + 48) / 2,
+    width: LOGO_SIZE + 50,
+    height: LOGO_SIZE + 50,
+    borderRadius: (LOGO_SIZE + 50) / 2,
     backgroundColor: 'rgba(255,255,255,0.12)',
   },
   logoImg: {
@@ -352,7 +390,7 @@ const styles = StyleSheet.create({
     borderRadius: LOGO_SIZE / 4,
   },
 
-  // Text
+  // Text block
   textBlock: {
     position: 'absolute',
     bottom: height * 0.18,
@@ -369,10 +407,10 @@ const styles = StyleSheet.create({
   },
   splashSubtitle: {
     color: 'rgba(255,255,255,0.8)',
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '500',
     marginTop: 4,
-    letterSpacing: 1.5,
+    letterSpacing: 2,
     textTransform: 'uppercase',
   },
   dotsRow: {
