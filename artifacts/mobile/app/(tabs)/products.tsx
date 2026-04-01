@@ -308,39 +308,44 @@ export default function ProductsScreen() {
         refreshing={loading}
         renderItem={({ item }) => (
           <Pressable onPress={() => openEdit(item)} style={[styles.productCard, !item.active && styles.unavailableCard]}>
-            {item.image_url ? (
-              <Image source={{ uri: item.image_url }} style={styles.productImage} contentFit="cover" />
-            ) : (
-              <View style={styles.productImagePlaceholder}>
-                <MaterialIcons name="restaurant" size={28} color={C.textMuted} />
-              </View>
-            )}
+            <View style={styles.productImageWrap}>
+              {item.image_url ? (
+                <Image source={{ uri: item.image_url }} style={styles.productImage} contentFit="cover" />
+              ) : (
+                <View style={styles.productImagePlaceholder}>
+                  <MaterialIcons name="restaurant" size={30} color={C.textMuted} />
+                </View>
+              )}
+              {!item.active && (
+                <View style={styles.inactiveOverlay}>
+                  <MaterialIcons name="visibility-off" size={14} color="#fff" />
+                </View>
+              )}
+            </View>
             <View style={styles.productInfo}>
-              <View style={styles.productNameRow}>
-                <Text style={styles.productName} numberOfLines={1}>{item.name}</Text>
-                {!item.active && (
-                  <View style={styles.unavailableBadge}>
-                    <Text style={styles.unavailableBadgeText}>Inativo</Text>
-                  </View>
-                )}
-              </View>
+              <Text style={styles.productName} numberOfLines={1}>{item.name}</Text>
               {item.description ? (
                 <Text style={styles.productDesc} numberOfLines={1}>{item.description}</Text>
               ) : null}
-              {item.product_extras && item.product_extras.length > 0 && (
-                <View style={styles.extrasPreview}>
-                  <Text style={styles.extrasPreviewTitle}>
-                    {item.product_extras.length} {item.product_extras.length === 1 ? 'opcional' : 'opcionais'}
-                  </Text>
-                </View>
-              )}
-              <View style={styles.productPriceRow}>
-                <Text style={styles.productPrice}>R$ {Number(item.price).toFixed(2)}</Text>
+              <View style={styles.productBadgeRow}>
+                {item.product_extras && item.product_extras.length > 0 && (
+                  <View style={[styles.badge, styles.badgeExtras]}>
+                    <MaterialIcons name="add-circle-outline" size={10} color={C.primary} />
+                    <Text style={[styles.badgeText, { color: C.primary }]}>
+                      {item.product_extras.length} {item.product_extras.length === 1 ? 'opcional' : 'opcionais'}
+                    </Text>
+                  </View>
+                )}
                 {item.category ? (
-                  <View style={styles.categoryBadge}>
-                    <Text style={styles.categoryBadgeText}>{item.category}</Text>
+                  <View style={[styles.badge, styles.badgeCategory]}>
+                    <Text style={[styles.badgeText, { color: C.textSecondary }]}>{item.category}</Text>
                   </View>
                 ) : null}
+              </View>
+              <View style={styles.productPriceRow}>
+                <View style={styles.pricePill}>
+                  <Text style={styles.productPrice}>R$ {Number(item.price).toFixed(2)}</Text>
+                </View>
               </View>
             </View>
             <View style={styles.productActions}>
@@ -350,6 +355,7 @@ export default function ProductsScreen() {
                 trackColor={{ false: C.border, true: C.primary + '60' }}
                 thumbColor={item.active ? C.primary : C.textMuted}
               />
+              <MaterialIcons name="chevron-right" size={18} color={C.textMuted} style={{ marginTop: 4 }} />
             </View>
           </Pressable>
         )}
@@ -758,33 +764,43 @@ export default function ProductsScreen() {
         <Pressable style={styles.typePickerOverlay} onPress={() => setTypePickerVisible(false)}>
           <View style={styles.typePickerSheet}>
             <View style={styles.typePickerHandle} />
-            <Text style={styles.typePickerTitle}>Qual tipo de produto?</Text>
+            <Text style={styles.typePickerTitle}>Tipo de produto</Text>
             <Text style={styles.typePickerSubtitle}>Escolha como este item aparece no cardápio</Text>
 
-            <Pressable style={styles.typeCard} onPress={() => openAddWithType('normal')}>
-              <View style={[styles.typeCardIcon, { backgroundColor: '#FFF3EE' }]}>
-                <MaterialIcons name="fastfood" size={32} color={C.primary} />
+            <Pressable style={[styles.typeCard, styles.typeCardNormal]} onPress={() => openAddWithType('normal')}>
+              <View style={styles.typeCardTopRow}>
+                <View style={[styles.typeCardIcon, { backgroundColor: '#FFF3EE' }]}>
+                  <MaterialIcons name="fastfood" size={30} color={C.primary} />
+                </View>
+                <View style={styles.typeCardPopularBadge}>
+                  <MaterialIcons name="star" size={10} color={C.primary} />
+                  <Text style={styles.typeCardPopularText}>Mais usado</Text>
+                </View>
               </View>
-              <View style={styles.typeCardText}>
-                <Text style={styles.typeCardTitle}>Produto Normal</Text>
-                <Text style={styles.typeCardDesc}>
-                  Item com preço fixo. Pode ter adicionais (ex: queijo, bacon) que somam ao valor base.
-                </Text>
+              <Text style={[styles.typeCardTitle, { color: C.primary }]}>Produto Normal</Text>
+              <Text style={styles.typeCardDesc}>
+                Preço fixo. Pode ter adicionais opcionais (ex: queijo, bacon) que somam ao valor.
+              </Text>
+              <View style={styles.typeCardFooter}>
+                <Text style={[styles.typeCardAction, { color: C.primary }]}>Selecionar</Text>
+                <MaterialIcons name="arrow-forward" size={16} color={C.primary} />
               </View>
-              <MaterialIcons name="chevron-right" size={22} color={C.textMuted} />
             </Pressable>
 
-            <Pressable style={styles.typeCard} onPress={() => openAddWithType('opcoes')}>
-              <View style={[styles.typeCardIcon, { backgroundColor: '#EEF2FF' }]}>
-                <MaterialIcons name="tune" size={32} color="#6366F1" />
+            <Pressable style={[styles.typeCard, styles.typeCardOpcoes]} onPress={() => openAddWithType('opcoes')}>
+              <View style={styles.typeCardTopRow}>
+                <View style={[styles.typeCardIcon, { backgroundColor: '#EEF2FF' }]}>
+                  <MaterialIcons name="tune" size={30} color="#6366F1" />
+                </View>
               </View>
-              <View style={styles.typeCardText}>
-                <Text style={styles.typeCardTitle}>Produto com Opções</Text>
-                <Text style={styles.typeCardDesc}>
-                  O cliente escolhe entre variações (ex: Frango, Carne, Vegano). Cada opção tem foto, nome e valor.
-                </Text>
+              <Text style={[styles.typeCardTitle, { color: '#6366F1' }]}>Produto com Opções</Text>
+              <Text style={styles.typeCardDesc}>
+                Cliente escolhe entre variações (ex: Frango, Carne, Vegano). Cada opção tem foto, nome e preço próprio.
+              </Text>
+              <View style={styles.typeCardFooter}>
+                <Text style={[styles.typeCardAction, { color: '#6366F1' }]}>Selecionar</Text>
+                <MaterialIcons name="arrow-forward" size={16} color="#6366F1" />
               </View>
-              <MaterialIcons name="chevron-right" size={22} color={C.textMuted} />
             </Pressable>
 
             <Pressable style={styles.typePickerCancel} onPress={() => setTypePickerVisible(false)}>
@@ -820,32 +836,42 @@ const styles = StyleSheet.create({
   list: { padding: Spacing.md, paddingBottom: Spacing.xl },
   listEmpty: { flexGrow: 1 },
   productCard: {
-    flexDirection: 'row', backgroundColor: C.bg, borderRadius: Radius.lg,
-    padding: Spacing.md, marginBottom: Spacing.md, borderWidth: 1,
+    flexDirection: 'row', backgroundColor: C.bg, borderRadius: 18,
+    padding: 14, marginBottom: 10, borderWidth: 1,
     borderColor: C.border, alignItems: 'center', ...Shadow.sm,
   },
-  unavailableCard: { opacity: 0.5 },
-  productImage: { width: 72, height: 72, borderRadius: Radius.md },
+  unavailableCard: { opacity: 0.55 },
+  productImageWrap: { position: 'relative' },
+  productImage: { width: 80, height: 80, borderRadius: 14 },
   productImagePlaceholder: {
-    width: 72, height: 72, borderRadius: Radius.md,
+    width: 80, height: 80, borderRadius: 14,
     backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: C.border,
   },
-  productInfo: { flex: 1, marginHorizontal: Spacing.md },
-  productNameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  productName: { color: C.text, fontSize: FontSize.md, fontWeight: FontWeight.semibold, flexShrink: 1 },
-  unavailableBadge: { backgroundColor: '#FEE2E2', borderRadius: Radius.full, paddingHorizontal: 6, paddingVertical: 2 },
-  unavailableBadgeText: { color: C.error, fontSize: 10, fontWeight: FontWeight.semibold },
-  productDesc: { color: C.textMuted, fontSize: FontSize.xs, marginTop: 2 },
-  extrasPreview: {
-    marginTop: 4, backgroundColor: C.primary + '12', borderRadius: Radius.sm,
-    paddingHorizontal: 7, paddingVertical: 3, alignSelf: 'flex-start',
+  inactiveOverlay: {
+    position: 'absolute', bottom: 4, right: 4,
+    backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 8,
+    padding: 3,
   },
-  extrasPreviewTitle: { color: C.primary, fontSize: 11, fontWeight: FontWeight.semibold },
-  productPriceRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4, flexWrap: 'wrap' },
-  productPrice: { color: C.primary, fontSize: FontSize.md, fontWeight: FontWeight.bold },
-  productActions: { alignItems: 'center' },
-  categoryBadge: { backgroundColor: C.surface, borderRadius: Radius.full, paddingHorizontal: 6, paddingVertical: 2, borderWidth: 1, borderColor: C.border },
-  categoryBadgeText: { fontSize: 10, color: C.textSecondary },
+  productInfo: { flex: 1, marginLeft: 12, marginRight: 6 },
+  productName: { color: C.text, fontSize: FontSize.md, fontWeight: '700', letterSpacing: -0.2 },
+  productDesc: { color: C.textMuted, fontSize: FontSize.xs, marginTop: 2, fontWeight: '500' },
+  productBadgeRow: { flexDirection: 'row', gap: 6, marginTop: 6, flexWrap: 'wrap' },
+  badge: {
+    flexDirection: 'row', alignItems: 'center', gap: 3,
+    borderRadius: Radius.full, paddingHorizontal: 8, paddingVertical: 3,
+  },
+  badgeExtras: { backgroundColor: C.primary + '14', borderWidth: 1, borderColor: C.primary + '30' },
+  badgeCategory: { backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
+  badgeText: { fontSize: 10, fontWeight: '600' },
+  productPriceRow: { marginTop: 8 },
+  pricePill: {
+    backgroundColor: C.primary, borderRadius: Radius.full,
+    paddingHorizontal: 10, paddingVertical: 4,
+    alignSelf: 'flex-start',
+  },
+  productPrice: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  productActions: { alignItems: 'center', gap: 2 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.xl, paddingVertical: 60 },
   emptyTitle: { color: C.textSecondary, fontSize: FontSize.lg, fontWeight: FontWeight.semibold, marginTop: Spacing.md, textAlign: 'center' },
   emptyText: { color: C.textMuted, fontSize: FontSize.sm, marginTop: 4, textAlign: 'center' },
@@ -977,48 +1003,71 @@ const styles = StyleSheet.create({
 
   // Type picker
   typePickerOverlay: {
-    flex: 1, backgroundColor: 'rgba(0,0,0,0.5)',
+    flex: 1, backgroundColor: 'rgba(0,0,0,0.6)',
     justifyContent: 'flex-end',
   },
   typePickerSheet: {
     backgroundColor: C.bg,
-    borderTopLeftRadius: 24, borderTopRightRadius: 24,
-    paddingHorizontal: Spacing.lg, paddingBottom: 40,
+    borderTopLeftRadius: 28, borderTopRightRadius: 28,
+    paddingHorizontal: Spacing.lg, paddingBottom: 44,
   },
   typePickerHandle: {
-    width: 40, height: 4, borderRadius: 2,
+    width: 44, height: 4, borderRadius: 2,
     backgroundColor: C.border, alignSelf: 'center',
-    marginTop: 12, marginBottom: 20,
+    marginTop: 14, marginBottom: 22,
   },
   typePickerTitle: {
-    fontSize: FontSize.xl, fontWeight: FontWeight.bold,
-    color: C.text, marginBottom: 4,
+    fontSize: 22, fontWeight: '800',
+    color: C.text, marginBottom: 4, letterSpacing: -0.4,
   },
   typePickerSubtitle: {
-    fontSize: FontSize.sm, color: C.textSecondary, marginBottom: Spacing.lg,
+    fontSize: FontSize.sm, color: C.textSecondary, marginBottom: Spacing.lg, fontWeight: '500',
   },
   typeCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 14,
-    borderWidth: 1.5, borderColor: C.border, borderRadius: 16,
-    padding: Spacing.md, marginBottom: 12,
-    backgroundColor: C.bg,
+    borderRadius: 20, padding: Spacing.lg, marginBottom: 12,
+  },
+  typeCardNormal: {
+    backgroundColor: '#FFF8F5',
+    borderWidth: 2, borderColor: C.primary + '40',
+  },
+  typeCardOpcoes: {
+    backgroundColor: '#F3F0FF',
+    borderWidth: 2, borderColor: '#6366F1' + '40',
+  },
+  typeCardTopRow: {
+    flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'space-between', marginBottom: 12,
   },
   typeCardIcon: {
-    width: 60, height: 60, borderRadius: 16,
+    width: 56, height: 56, borderRadius: 16,
     alignItems: 'center', justifyContent: 'center',
+  },
+  typeCardPopularBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: C.primary + '18', borderRadius: Radius.full,
+    paddingHorizontal: 10, paddingVertical: 5,
+  },
+  typeCardPopularText: {
+    fontSize: 11, fontWeight: '700', color: C.primary,
   },
   typeCardText: { flex: 1 },
   typeCardTitle: {
-    fontSize: FontSize.md, fontWeight: FontWeight.bold, color: C.text, marginBottom: 4,
+    fontSize: 17, fontWeight: '800', marginBottom: 6, letterSpacing: -0.3,
   },
   typeCardDesc: {
-    fontSize: FontSize.xs, color: C.textSecondary, lineHeight: 18,
+    fontSize: FontSize.sm, color: C.textSecondary, lineHeight: 20, fontWeight: '500',
+  },
+  typeCardFooter: {
+    flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 14,
+  },
+  typeCardAction: {
+    fontSize: FontSize.sm, fontWeight: '700',
   },
   typePickerCancel: {
-    marginTop: 4, paddingVertical: 14, borderRadius: Radius.md,
-    backgroundColor: C.surface, alignItems: 'center',
+    marginTop: 6, paddingVertical: 14, borderRadius: Radius.md,
+    backgroundColor: C.surface, alignItems: 'center', borderWidth: 1, borderColor: C.border,
   },
   typePickerCancelText: {
-    color: C.textSecondary, fontSize: FontSize.md, fontWeight: FontWeight.semibold,
+    color: C.textSecondary, fontSize: FontSize.md, fontWeight: '600',
   },
 });
