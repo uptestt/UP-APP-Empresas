@@ -13,12 +13,14 @@ import {
   Switch,
   ActivityIndicator,
   Clipboard,
+  TextInput,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../contexts/AuthContext';
 import { useProducts } from '../../hooks/useProducts';
+import { useSections } from '../../hooks/useSections';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { ImageUploader } from '../../components/ui/ImageUploader';
@@ -48,9 +50,15 @@ const C = {
   adicional: '#E8581A',
 };
 
-const CATEGORIES = [
+const FALLBACK_CATEGORIES = [
   'Lanches', 'Pizzas', 'Pratos', 'Bebidas', 'Sobremesas',
-  'Entradas', 'Porcoes', 'Combos', 'Salgados', 'Outros',
+  'Entradas', 'Porções', 'Combos', 'Salgados', 'Outros',
+];
+
+const EMOJI_OPTIONS = [
+  '🍔', '🍕', '🍣', '🍗', '🍜', '🥩', '🌮', '🥗',
+  '🍰', '🍹', '🧃', '🍺', '☕', '🥤', '🎁', '⭐',
+  '🔥', '🌟', '🥪', '🍟', '🍱', '🥘', '🍝', '🫕',
 ];
 
 const EMPTY_FORM = { name: '', description: '', price: '', image_url: '', category: '', active: true };
@@ -66,6 +74,7 @@ export default function ProductsScreen() {
   const insets = useSafeAreaInsets();
   const { restaurant } = useAuth();
   const { products, loading, refresh, addProduct, editProduct, removeProduct } = useProducts(restaurant?.id);
+  const { sections, loading: loadingSections, refresh: refreshSections, addSection, editSection, removeSection, moveUp, moveDown } = useSections(restaurant?.id);
 
   const [modalVisible, setModalVisible] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -85,6 +94,25 @@ export default function ProductsScreen() {
   const [migrationWarning, setMigrationWarning] = useState(false);
   const [typePickerVisible, setTypePickerVisible] = useState(false);
   const [productType, setProductType] = useState<'normal' | 'opcoes'>('normal');
+
+  // ── Sections manager state ──
+  const [sectionsModalVisible, setSectionsModalVisible] = useState(false);
+  const [newSectionName, setNewSectionName] = useState('');
+  const [newSectionEmoji, setNewSectionEmoji] = useState('🍔');
+  const [addingSectionLoading, setAddingSectionLoading] = useState(false);
+
+  const categoryList = sections.length > 0
+    ? sections.filter(s => s.active).map(s => s.name)
+    : FALLBACK_CATEGORIES;
+
+  const handleAddSection = async () => {
+    if (!newSectionName.trim()) return;
+    setAddingSectionLoading(true);
+    await addSection(newSectionName.trim(), newSectionEmoji);
+    setNewSectionName('');
+    setNewSectionEmoji('🍔');
+    setAddingSectionLoading(false);
+  };
 
   const openAdd = () => {
     setTypePickerVisible(true);
@@ -301,6 +329,10 @@ export default function ProductsScreen() {
           <Text style={styles.title}>Cardápio</Text>
           <Text style={styles.subtitle}>{products.length} {products.length === 1 ? 'item' : 'itens'}</Text>
         </View>
+        <Pressable onPress={() => setSectionsModalVisible(true)} style={styles.sectionsBtn}>
+          <MaterialIcons name="category" size={18} color={C.primary} />
+          <Text style={styles.sectionsBtnText}>Seções</Text>
+        </Pressable>
         <Pressable onPress={openAdd} style={styles.addBtn}>
           <MaterialIcons name="add" size={18} color="#FFFFFF" />
           <Text style={styles.addBtnText}>Adicionar</Text>
@@ -474,11 +506,25 @@ export default function ProductsScreen() {
               />
             )}
 
-            {/* Categoria */}
+            {/* Categoria / Seção */}
             <View style={styles.categorySection}>
-              <Text style={styles.categoryLabel}>Categoria <Text style={styles.required}>*</Text></Text>
+              <View style={styles.categoryLabelRow}>
+                <Text style={styles.categoryLabel}>Seção do cardápio <Text style={styles.required}>*</Text></Text>
+                {sections.length === 0 && (
+                  <Pressable onPress={() => setSectionsModalVisible(true)}>
+                    <Text style={styles.categoryManageLink}>+ Criar seções</Text>
+                  </Pressable>
+                )}
+              </View>
+              {sections.length > 0 && (
+                <Text style={styles.categoryHint}>
+                  {sections.length} seção{sections.length !== 1 ? 'ões' : ''} criada{sections.length !== 1 ? 's' : ''}
+                  {' · '}<Text onPress={() => setSectionsModalVisible(true)} style={{ color: C.primary, fontWeight: '600' }}>Gerenciar</Text>
+                </Text>
+              )}
               <View style={styles.categoryGrid}>
-                {CATEGORIES.map((cat) => {
+                {categoryList.map((cat) => {
+                  const section = sections.find(s => s.name === cat);
                   const selected = form.category === cat;
                   return (
                     <Pressable
@@ -486,6 +532,9 @@ export default function ProductsScreen() {
                       onPress={() => setForm({ ...form, category: cat })}
                       style={[styles.categoryChip, selected && styles.categoryChipSelected]}
                     >
+                      {section?.emoji ? (
+                        <Text style={styles.categoryChipEmoji}>{section.emoji}</Text>
+                      ) : null}
                       <Text style={[styles.categoryChipText, selected && styles.categoryChipTextSelected]}>{cat}</Text>
                     </Pressable>
                   );
@@ -837,6 +886,141 @@ export default function ProductsScreen() {
           </View>
         </Pressable>
       </Modal>
+
+      {/* ── Sections Manager Modal ── */}
+      <Modal visible={sectionsModalVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSectionsModalVisible(false)}>
+        <View style={styles.secMgrContainer}>
+          {/* Header */}
+          <View style={styles.secMgrHeader}>
+            <View>
+              <Text style={styles.secMgrTitle}>Seções do Cardápio</Text>
+              <Text style={styles.secMgrSubtitle}>As abas que aparecem no app dos clientes</Text>
+            </View>
+            <Pressable onPress={() => setSectionsModalVisible(false)} style={styles.secMgrClose}>
+              <MaterialIcons name="close" size={22} color={C.text} />
+            </Pressable>
+          </View>
+
+          <ScrollView style={styles.secMgrScroll} contentContainerStyle={{ paddingBottom: 40 }}>
+            {/* Info banner */}
+            <View style={styles.secMgrInfoBanner}>
+              <MaterialIcons name="info-outline" size={20} color="#1D4ED8" />
+              <Text style={styles.secMgrInfoText}>
+                Crie as seções do seu cardápio (ex: Poke, Combos, Bebidas). O app do cliente vai mostrar cada seção como uma aba de filtro.
+              </Text>
+            </View>
+
+            {/* Existing sections list */}
+            {loadingSections ? (
+              <ActivityIndicator color={C.primary} style={{ marginVertical: 32 }} />
+            ) : sections.length === 0 ? (
+              <View style={styles.secMgrEmpty}>
+                <Text style={styles.secMgrEmptyEmoji}>🗂️</Text>
+                <Text style={styles.secMgrEmptyTitle}>Nenhuma seção ainda</Text>
+                <Text style={styles.secMgrEmptyDesc}>Crie suas seções abaixo. Elas vão aparecer como abas no app do cliente.</Text>
+              </View>
+            ) : (
+              <View style={styles.secList}>
+                {sections.map((sec, idx) => (
+                  <View key={sec.id} style={styles.secItem}>
+                    <View style={styles.secItemLeft}>
+                      <Text style={styles.secItemEmoji}>{sec.emoji}</Text>
+                      <View>
+                        <Text style={styles.secItemName}>{sec.name}</Text>
+                        <Text style={styles.secItemCount}>
+                          {products.filter(p => p.category === sec.name).length} produto(s)
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={styles.secItemActions}>
+                      <Pressable onPress={() => moveUp(sec.id)} style={styles.secActionBtn} disabled={idx === 0}>
+                        <MaterialIcons name="keyboard-arrow-up" size={20} color={idx === 0 ? C.textMuted : C.text} />
+                      </Pressable>
+                      <Pressable onPress={() => moveDown(sec.id)} style={styles.secActionBtn} disabled={idx === sections.length - 1}>
+                        <MaterialIcons name="keyboard-arrow-down" size={20} color={idx === sections.length - 1 ? C.textMuted : C.text} />
+                      </Pressable>
+                      <Switch
+                        value={sec.active}
+                        onValueChange={(val) => editSection(sec.id, { active: val })}
+                        trackColor={{ false: C.border, true: C.primary }}
+                        thumbColor="#FFFFFF"
+                        style={{ transform: [{ scaleX: 0.8 }, { scaleY: 0.8 }] }}
+                      />
+                      <Pressable
+                        onPress={() => Alert.alert('Excluir seção', `Deseja excluir "${sec.name}"?`, [
+                          { text: 'Cancelar', style: 'cancel' },
+                          { text: 'Excluir', style: 'destructive', onPress: () => removeSection(sec.id) },
+                        ])}
+                        style={styles.secDeleteBtn}
+                      >
+                        <MaterialIcons name="delete-outline" size={20} color={C.error} />
+                      </Pressable>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {/* Add new section form */}
+            <View style={styles.secAddCard}>
+              <Text style={styles.secAddTitle}>Nova Seção</Text>
+
+              {/* Emoji picker */}
+              <Text style={styles.secAddLabel}>Ícone</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.emojiScroll}>
+                {EMOJI_OPTIONS.map((em) => (
+                  <Pressable
+                    key={em}
+                    onPress={() => setNewSectionEmoji(em)}
+                    style={[styles.emojiChip, newSectionEmoji === em && styles.emojiChipSelected]}
+                  >
+                    <Text style={styles.emojiChipText}>{em}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+
+              {/* Name input */}
+              <Text style={styles.secAddLabel}>Nome da seção</Text>
+              <TextInput
+                style={styles.secNameInput}
+                value={newSectionName}
+                onChangeText={setNewSectionName}
+                placeholder="Ex: Poke, Combos, Bebidas..."
+                placeholderTextColor={C.textMuted}
+                returnKeyType="done"
+                onSubmitEditing={handleAddSection}
+              />
+
+              <Pressable
+                style={[styles.secAddBtn, (!newSectionName.trim() || addingSectionLoading) && styles.secAddBtnDisabled]}
+                onPress={handleAddSection}
+                disabled={!newSectionName.trim() || addingSectionLoading}
+              >
+                {addingSectionLoading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <MaterialIcons name="add" size={18} color="#FFFFFF" />
+                    <Text style={styles.secAddBtnText}>Adicionar seção</Text>
+                  </>
+                )}
+              </Pressable>
+            </View>
+
+            {/* Client app guide */}
+            <View style={styles.secGuideCard}>
+              <Text style={styles.secGuideTitle}>📲 Como usar no app do cliente</Text>
+              <Text style={styles.secGuideText}>
+                {'1. Busque as seções:\n'}
+                <Text style={styles.secGuideCode}>{'GET menu_sections?restaurant_id=<id>&active=true\n   ORDER BY sort_order ASC\n\n'}</Text>
+                {'2. Monte as abas de filtro com os nomes das seções.\n\n'}
+                {'3. Ao clicar numa aba, busque os produtos:\n'}
+                <Text style={styles.secGuideCode}>{'GET products?restaurant_id=<id>&category=<nome_seção>'}</Text>
+              </Text>
+            </View>
+          </ScrollView>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -944,6 +1128,7 @@ const styles = StyleSheet.create({
   required: { color: C.error },
   categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   categoryChip: {
+    flexDirection: 'row', alignItems: 'center',
     paddingHorizontal: 12, paddingVertical: 8, borderRadius: Radius.full,
     borderWidth: 1.5, borderColor: C.border, backgroundColor: C.surface,
   },
@@ -1112,4 +1297,89 @@ const styles = StyleSheet.create({
   typePickerCancelText: {
     color: C.textSecondary, fontSize: FontSize.md, fontWeight: '600',
   },
+
+  // ── Sections button in header ──
+  sectionsBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: C.primary + '15', borderRadius: Radius.full,
+    paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm,
+    borderWidth: 1.5, borderColor: C.primary + '40',
+  },
+  sectionsBtnText: { color: C.primary, fontSize: FontSize.sm, fontWeight: '700' },
+
+  // ── Category label row ──
+  categoryLabelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
+  categoryManageLink: { color: C.primary, fontSize: 13, fontWeight: '700' },
+  categoryHint: { color: C.textMuted, fontSize: 12, marginBottom: 8 },
+  categoryChipEmoji: { fontSize: 14, marginRight: 2 },
+
+  // ── Sections Manager Modal ──
+  secMgrContainer: { flex: 1, backgroundColor: C.bg },
+  secMgrHeader: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    padding: Spacing.lg, paddingTop: 20,
+    borderBottomWidth: 1, borderBottomColor: C.border,
+  },
+  secMgrTitle: { fontSize: 22, fontWeight: '800', color: C.text, letterSpacing: -0.5 },
+  secMgrSubtitle: { fontSize: 13, color: C.textSecondary, marginTop: 2 },
+  secMgrClose: { padding: 6, borderRadius: 20, backgroundColor: C.surface },
+  secMgrScroll: { flex: 1 },
+  secMgrInfoBanner: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 10,
+    backgroundColor: '#EFF6FF', borderRadius: 12, margin: Spacing.lg,
+    padding: Spacing.md, borderWidth: 1, borderColor: '#BFDBFE',
+  },
+  secMgrInfoText: { flex: 1, color: '#1E40AF', fontSize: 13, lineHeight: 19, fontWeight: '500' },
+  secMgrEmpty: { alignItems: 'center', paddingVertical: 32, paddingHorizontal: Spacing.xl },
+  secMgrEmptyEmoji: { fontSize: 48 },
+  secMgrEmptyTitle: { fontSize: 17, fontWeight: '700', color: C.text, marginTop: 12 },
+  secMgrEmptyDesc: { fontSize: 13, color: C.textSecondary, textAlign: 'center', marginTop: 6, lineHeight: 19 },
+
+  secList: { paddingHorizontal: Spacing.lg, gap: 8 },
+  secItem: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    backgroundColor: C.surface, borderRadius: 14, padding: 12,
+    borderWidth: 1, borderColor: C.border,
+  },
+  secItemLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
+  secItemEmoji: { fontSize: 28, width: 38, textAlign: 'center' },
+  secItemName: { fontSize: 15, fontWeight: '700', color: C.text },
+  secItemCount: { fontSize: 12, color: C.textMuted, marginTop: 2 },
+  secItemActions: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  secActionBtn: { padding: 4, borderRadius: 8 },
+  secDeleteBtn: { padding: 6, marginLeft: 4, borderRadius: 8, backgroundColor: '#FEE2E2' },
+
+  secAddCard: {
+    margin: Spacing.lg, backgroundColor: C.surface,
+    borderRadius: 18, padding: Spacing.lg,
+    borderWidth: 1, borderColor: C.border,
+  },
+  secAddTitle: { fontSize: 17, fontWeight: '800', color: C.text, marginBottom: 12, letterSpacing: -0.3 },
+  secAddLabel: { fontSize: 13, fontWeight: '600', color: C.textSecondary, marginBottom: 8 },
+  emojiScroll: { marginBottom: 16 },
+  emojiChip: {
+    width: 42, height: 42, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
+    marginRight: 8, backgroundColor: C.bg, borderWidth: 2, borderColor: C.border,
+  },
+  emojiChipSelected: { borderColor: C.primary, backgroundColor: C.primary + '18' },
+  emojiChipText: { fontSize: 22 },
+  secNameInput: {
+    backgroundColor: C.bg, borderRadius: 12, borderWidth: 1.5, borderColor: C.border,
+    paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, color: C.text,
+    marginBottom: 14,
+  },
+  secAddBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    backgroundColor: C.primary, borderRadius: Radius.md, paddingVertical: 13,
+  },
+  secAddBtnDisabled: { opacity: 0.45 },
+  secAddBtnText: { color: '#FFF', fontSize: 15, fontWeight: '700' },
+
+  secGuideCard: {
+    marginHorizontal: Spacing.lg, marginBottom: Spacing.lg,
+    backgroundColor: '#111827', borderRadius: 14, padding: Spacing.lg,
+  },
+  secGuideTitle: { fontSize: 15, fontWeight: '800', color: '#F9FAFB', marginBottom: 10 },
+  secGuideText: { fontSize: 13, color: '#9CA3AF', lineHeight: 20 },
+  secGuideCode: { fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', color: '#34D399', fontSize: 12 },
 });

@@ -52,7 +52,14 @@ function AppSplash({ visible }: { visible: boolean }) {
   const textOpacity = useRef(new Animated.Value(0)).current;
   const dotsAnim = useRef(new Animated.Value(0)).current;
 
+  const SPLASH_MIN_MS = 25_000; // 25 segundos mínimos de exibição
   const [show, setShow] = useState(true);
+  const [minTimeReady, setMinTimeReady] = useState(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => setMinTimeReady(true), SPLASH_MIN_MS);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     Animated.sequence([
@@ -85,12 +92,12 @@ function AppSplash({ visible }: { visible: boolean }) {
   }, []);
 
   useEffect(() => {
-    if (!visible) {
-      Animated.timing(fadeAnim, { toValue: 0, duration: 600, useNativeDriver: true }).start(() => {
+    if (!visible && minTimeReady) {
+      Animated.timing(fadeAnim, { toValue: 0, duration: 700, useNativeDriver: true }).start(() => {
         setShow(false);
       });
     }
-  }, [visible]);
+  }, [visible, minTimeReady]);
 
   if (!show) return null;
 
