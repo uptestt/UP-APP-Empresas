@@ -167,8 +167,6 @@ function AppSplash({ visible }: { visible: boolean }) {
     <Animated.View style={[styles.splashContainer, { opacity: fadeAnim }]}>
       <View style={styles.splashBg} />
 
-      {/* Subtle darker vignette at bottom */}
-      <View style={styles.vignette} />
 
       {/* Large background plate icon — very subtle */}
       <Animated.View style={[styles.plateBg, { opacity: plateOpacity, transform: [{ scale: plateScale }] }]}>
@@ -330,15 +328,6 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     backgroundColor: PRIMARY,
   },
-  vignette: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: height * 0.3,
-    backgroundColor: 'rgba(140,30,0,0.22)',
-  },
-
   // Background plate icon (very subtle watermark)
   plateBg: {
     position: 'absolute',
