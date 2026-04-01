@@ -249,10 +249,13 @@ function RootNavigator() {
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
-    notificationListener.current = Notifications.addNotificationReceivedListener(() => {});
+    notificationListener.current = Notifications.addNotificationReceivedListener(() => {
+      Notifications.setBadgeCountAsync(0);
+    });
     responseListener.current = Notifications.addNotificationResponseReceivedListener((response) => {
+      Notifications.setBadgeCountAsync(0);
       const data = response.notification.request.content.data as { type?: string };
-      if (data?.type === 'new_order') router.push('/(tabs)');
+      if (data?.type === 'new_order') router.replace('/(tabs)');
     });
     return () => {
       notificationListener.current?.remove();

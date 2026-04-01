@@ -18,8 +18,11 @@
       "bundleIdentifier": "com.upempresas.mobile",
       "buildNumber": "1",
       "infoPlist": {
-        "UIBackgroundModes": ["remote-notification"],
-        "NSUserTrackingUsageDescription": "Para receber notificações de novos pedidos"
+        "UIBackgroundModes": ["remote-notification", "fetch", "processing"],
+        "NSUserTrackingUsageDescription": "Para receber notificações de novos pedidos",
+        "NSPhotoLibraryUsageDescription": "Para selecionar imagens do seu restaurante e cardápio",
+        "NSPhotoLibraryAddUsageDescription": "Para salvar fotos no seu álbum",
+        "NSCameraUsageDescription": "Para tirar fotos dos seus produtos"
       }
     },
     "android": {
@@ -48,6 +51,13 @@
       ],
       "expo-font",
       "expo-web-browser",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Para selecionar imagens do restaurante e cardápio",
+          "cameraPermission": "Para tirar fotos dos produtos do seu cardápio"
+        }
+      ],
       [
         "expo-notifications",
         {
