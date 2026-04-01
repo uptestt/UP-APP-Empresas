@@ -26,7 +26,6 @@ import { fetchTodayEarnings, DailyEarnings } from '../../services/reportsService
 import { requestNotificationPermission, showNewOrderNotification } from '../../services/notificationService';
 import { orderToastRef } from '../../components/ui/orderToastRef';
 import { useNotificationSound } from '../../hooks/useNotificationSound';
-import { drawerMenuRef } from '../../components/ui/drawerMenuRef';
 import { Spacing, FontSize, FontWeight, Radius, Shadow } from '../../constants/theme';
 
 const C = {
@@ -360,9 +359,6 @@ export default function OrdersScreen() {
               {restaurant?.is_open ? 'Aberto' : 'Fechado'}
             </Text>
           </View>
-          <Pressable onPress={() => drawerMenuRef.current?.open()} hitSlop={10} style={styles.hamburgerBtn}>
-            <MaterialIcons name="menu" size={26} color="#FFFFFF" />
-          </Pressable>
         </View>
 
         {/* Row 2: earnings highlight */}
@@ -467,11 +463,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  hamburgerBtn: {
-    width: 36, height: 36, alignItems: 'center', justifyContent: 'center',
-    borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.15)',
-  },
-  headerTitle: { color: '#FFFFFF', fontSize: FontSize.xl, fontWeight: FontWeight.bold },
+  headerTitle: { color: '#FFFFFF', fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
   topRowRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   earningsCard: {
     flexDirection: 'row',
@@ -483,11 +475,11 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   earningsCardLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  earningsCardLabel: { color: 'rgba(255,255,255,0.75)', fontSize: FontSize.xs, fontWeight: FontWeight.medium },
-  earningsCardValue: { color: '#FFFFFF', fontSize: FontSize.xxl, fontWeight: FontWeight.bold, marginTop: 1 },
-  earningsCardRight: { alignItems: 'flex-end', gap: 2 },
-  earningsCardMeta: { color: 'rgba(255,255,255,0.9)', fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
-  earningsCardComm: { color: 'rgba(255,255,255,0.55)', fontSize: FontSize.xs },
+  earningsCardLabel: { color: 'rgba(255,255,255,0.8)', fontSize: 11, fontWeight: '600', letterSpacing: 0.8, textTransform: 'uppercase' },
+  earningsCardValue: { color: '#FFFFFF', fontSize: 28, fontWeight: '800', marginTop: 2, letterSpacing: -0.5 },
+  earningsCardRight: { alignItems: 'flex-end', gap: 4 },
+  earningsCardMeta: { color: 'rgba(255,255,255,0.95)', fontSize: FontSize.sm, fontWeight: '700' },
+  earningsCardComm: { color: 'rgba(255,255,255,0.6)', fontSize: FontSize.xs },
   statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -546,8 +538,8 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
     gap: 8,
   },
-  orderId: { color: C.text, fontSize: FontSize.md, fontWeight: FontWeight.bold },
-  orderTime: { color: C.textMuted, fontSize: FontSize.xs, marginTop: 2 },
+  orderId: { color: C.text, fontSize: FontSize.md, fontWeight: '700', letterSpacing: -0.2 },
+  orderTime: { color: C.textMuted, fontSize: FontSize.xs, marginTop: 2, fontWeight: '500' },
   timerBadge: {
     flexDirection: 'row',
     alignItems: 'center',

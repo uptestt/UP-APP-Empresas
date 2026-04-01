@@ -22,7 +22,6 @@ import { Input } from '../../components/ui/Input';
 import { ImageUploader } from '../../components/ui/ImageUploader';
 import { Story } from '../../services/storiesService';
 import { Spacing, FontSize, FontWeight, Radius, Shadow } from '../../constants/theme';
-import { drawerMenuRef } from '../../components/ui/drawerMenuRef';
 
 const { width } = Dimensions.get('window');
 const CARD_WIDTH = (width - Spacing.md * 2 - Spacing.sm) / 2;
@@ -95,9 +94,6 @@ export default function StoriesScreen() {
         </View>
         <Pressable onPress={() => setModalVisible(true)} style={styles.addBtn}>
           <MaterialIcons name="add" size={24} color="#FFFFFF" />
-        </Pressable>
-        <Pressable onPress={() => drawerMenuRef.current?.open()} hitSlop={8} style={styles.hamburgerBtn}>
-          <MaterialIcons name="menu" size={26} color={C.text} />
         </Pressable>
       </View>
 
@@ -204,12 +200,8 @@ const styles = StyleSheet.create({
     borderBottomColor: C.border,
     gap: 12,
   },
-  hamburgerBtn: {
-    width: 40, height: 40, alignItems: 'center', justifyContent: 'center',
-    borderRadius: 10, backgroundColor: C.surface,
-  },
-  title: { color: C.text, fontSize: FontSize.xxl, fontWeight: FontWeight.bold },
-  subtitle: { color: C.textSecondary, fontSize: FontSize.sm, marginTop: 2 },
+  title: { color: C.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
+  subtitle: { color: C.textSecondary, fontSize: FontSize.sm, marginTop: 2, fontWeight: '500' },
   addBtn: {
     width: 44,
     height: 44,

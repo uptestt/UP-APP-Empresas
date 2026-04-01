@@ -33,7 +33,6 @@ import {
   ExtraType,
 } from '../../services/extrasService';
 import { Spacing, FontSize, FontWeight, Radius, Shadow } from '../../constants/theme';
-import { drawerMenuRef } from '../../components/ui/drawerMenuRef';
 
 const C = {
   bg: '#FFFFFF',
@@ -297,9 +296,6 @@ export default function ProductsScreen() {
         <Pressable onPress={openAdd} style={styles.addBtn}>
           <MaterialIcons name="add" size={18} color="#FFFFFF" />
           <Text style={styles.addBtnText}>Adicionar</Text>
-        </Pressable>
-        <Pressable onPress={() => drawerMenuRef.current?.open()} style={styles.hamburgerBtn} hitSlop={8}>
-          <MaterialIcons name="menu" size={26} color={C.text} />
         </Pressable>
       </View>
 
@@ -812,13 +808,9 @@ const styles = StyleSheet.create({
     borderBottomColor: C.border,
     gap: 12,
   },
-  hamburgerBtn: {
-    width: 40, height: 40, alignItems: 'center', justifyContent: 'center',
-    borderRadius: 10, backgroundColor: C.surface,
-  },
   headerCenter: { flex: 1 },
-  title: { color: C.text, fontSize: FontSize.xxl, fontWeight: FontWeight.bold },
-  subtitle: { color: C.textSecondary, fontSize: FontSize.sm, marginTop: 1 },
+  title: { color: C.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
+  subtitle: { color: C.textSecondary, fontSize: FontSize.sm, marginTop: 2, fontWeight: '500' },
   addBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
     backgroundColor: C.primary, borderRadius: Radius.full,
