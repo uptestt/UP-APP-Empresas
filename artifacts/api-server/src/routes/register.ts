@@ -30,7 +30,7 @@ router.post('/register', async (req, res) => {
     return res.status(400).json({ error: 'Campos obrigatórios ausentes: nome, descrição, endereço e categoria são obrigatórios.' });
   }
 
-  // 1. Upsert user profile
+  // 1. Salva perfil do usuário (name, email, phone, role)
   const { error: userErr } = await supabaseAdmin.from('users').upsert({
     id: user_id,
     name: owner_name?.trim() || '',
@@ -44,7 +44,7 @@ router.post('/register', async (req, res) => {
     return res.status(500).json({ error: 'Erro ao salvar perfil: ' + userErr.message });
   }
 
-  // 2. Insert restaurant with all fields
+  // 2. Salva restaurante — apenas colunas que existem na tabela
   const { error: restErr } = await supabaseAdmin.from('restaurants').insert({
     user_id,
     name: restaurant_name.trim(),
@@ -52,31 +52,12 @@ router.post('/register', async (req, res) => {
     address: address.trim(),
     cep: cep?.replace(/\D/g, '') || null,
     category: category.trim(),
-    phone: phone?.trim() || null,
-    owner_name: owner_name?.trim() || null,
     status: 'pending',
     is_open: false,
   });
 
   if (restErr) {
-    // Columns phone/owner_name may not exist yet — retry without them
-    if (restErr.message?.includes('phone') || restErr.message?.includes('owner_name')) {
-      const { error: retryErr } = await supabaseAdmin.from('restaurants').insert({
-        user_id,
-        name: restaurant_name.trim(),
-        description: description.trim(),
-        address: address.trim(),
-        cep: cep?.replace(/\D/g, '') || null,
-        category: category.trim(),
-        status: 'pending',
-        is_open: false,
-      });
-      if (retryErr) {
-        return res.status(500).json({ error: 'Erro ao salvar restaurante: ' + retryErr.message });
-      }
-    } else {
-      return res.status(500).json({ error: 'Erro ao salvar restaurante: ' + restErr.message });
-    }
+    return res.status(500).json({ error: 'Erro ao salvar restaurante: ' + restErr.message });
   }
 
   return res.status(201).json({ success: true });
