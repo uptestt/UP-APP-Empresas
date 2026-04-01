@@ -10,6 +10,7 @@ import {
   Modal,
   KeyboardAvoidingView,
   Platform,
+  FlatList,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -19,7 +20,11 @@ import { useAuth } from '../../contexts/AuthContext';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Badge } from '../../components/ui/Badge';
-import { updateRestaurant, toggleRestaurantOpen } from '../../services/restaurantService';
+import {
+  updateRestaurant,
+  updateUserProfile,
+  toggleRestaurantOpen,
+} from '../../services/restaurantService';
 import { signOut } from '../../services/authService';
 import { unregisterPushToken } from '../../services/pushTokenService';
 import { ImageUploader } from '../../components/ui/ImageUploader';
@@ -37,14 +42,15 @@ const C = {
   error: '#EF4444',
 };
 
+const CATEGORIES = [
+  'Brasileira', 'Italiana', 'Japonesa', 'Mexicana', 'Americana',
+  'Árabe', 'Frutos do Mar', 'Pizzaria', 'Hamburguer', 'Padaria',
+  'Saudável', 'Vegana', 'Café', 'Doceria', 'Outros',
+];
+
 function initials(name?: string) {
   if (!name) return '?';
-  return name
-    .split(' ')
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join('')
-    .toUpperCase();
+  return name.split(' ').slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 }
 
 export default function ProfileScreen() {
@@ -52,10 +58,15 @@ export default function ProfileScreen() {
   const { profile, restaurant, refreshRestaurant, session } = useAuth();
 
   const [editModalVisible, setEditModalVisible] = useState(false);
+  const [catPickerVisible, setCatPickerVisible] = useState(false);
   const [form, setForm] = useState({
-    name: restaurant?.name || '',
-    description: restaurant?.description || '',
-    banner_url: restaurant?.banner_url || '',
+    name: '',
+    description: '',
+    category: '',
+    address: '',
+    phone: '',
+    ownerPhone: '',
+    banner_url: '',
   });
   const [saving, setSaving] = useState(false);
   const [toggling, setToggling] = useState(false);
@@ -68,21 +79,55 @@ export default function ProfileScreen() {
     setToggling(false);
   };
 
-  const handleSaveProfile = async () => {
-    if (!restaurant) return;
-    setSaving(true);
-    const { error } = await updateRestaurant(restaurant.id, {
-      name: form.name.trim(),
-      description: form.description.trim() || undefined,
-      banner_url: form.banner_url.trim() || undefined,
+  const openEdit = () => {
+    setForm({
+      name:        restaurant?.name        || '',
+      description: restaurant?.description || '',
+      category:    restaurant?.category    || '',
+      address:     restaurant?.address     || '',
+      phone:       restaurant?.phone       || '',
+      ownerPhone:  profile?.phone          || '',
+      banner_url:  restaurant?.banner_url  || '',
     });
-    setSaving(false);
-    if (error) {
-      Alert.alert('Erro', 'Não foi possível salvar as alterações');
-    } else {
-      await refreshRestaurant();
-      setEditModalVisible(false);
+    setEditModalVisible(true);
+  };
+
+  const handleSave = async () => {
+    if (!restaurant || !session?.user?.id) return;
+    if (!form.name.trim()) {
+      Alert.alert('Atenção', 'O nome do restaurante é obrigatório.');
+      return;
     }
+    setSaving(true);
+
+    const [restRes, userRes] = await Promise.all([
+      // Save restaurant data
+      updateRestaurant(restaurant.id, {
+        name:        form.name.trim(),
+        description: form.description.trim() || undefined,
+        category:    form.category.trim()    || undefined,
+        address:     form.address.trim()     || undefined,
+        phone:       form.phone.trim()       || undefined,
+        banner_url:  form.banner_url.trim()  || undefined,
+      }),
+      // Save owner personal phone to users table
+      form.ownerPhone.trim()
+        ? updateUserProfile(session.user.id, { phone: form.ownerPhone.trim() })
+        : Promise.resolve({ error: null }),
+    ]);
+
+    setSaving(false);
+
+    if (restRes.error) {
+      Alert.alert('Erro', 'Não foi possível salvar as alterações do restaurante.');
+      return;
+    }
+    if (userRes.error) {
+      Alert.alert('Aviso', 'Restaurante salvo, mas houve um erro ao salvar o celular pessoal.');
+    }
+
+    await refreshRestaurant();
+    setEditModalVisible(false);
   };
 
   const handleLogout = async () => {
@@ -98,15 +143,6 @@ export default function ProfileScreen() {
         { text: 'Sair', style: 'destructive', onPress: doSignOut },
       ]);
     }
-  };
-
-  const openEdit = () => {
-    setForm({
-      name: restaurant?.name || '',
-      description: restaurant?.description || '',
-      banner_url: restaurant?.banner_url || '',
-    });
-    setEditModalVisible(true);
   };
 
   const approved = restaurant?.status === 'approved';
@@ -133,15 +169,11 @@ export default function ProfileScreen() {
           />
         )}
 
-        {/* Avatar */}
+        {/* Avatar — always shows initials, no image inside */}
         <View style={styles.avatarWrap}>
-          {restaurant?.banner_url ? (
-            <Image source={{ uri: restaurant.banner_url }} style={styles.avatar} contentFit="cover" />
-          ) : (
-            <View style={styles.avatarFallback}>
-              <Text style={styles.avatarInitials}>{initials(restaurant?.name)}</Text>
-            </View>
-          )}
+          <View style={styles.avatarFallback}>
+            <Text style={styles.avatarInitials}>{initials(restaurant?.name)}</Text>
+          </View>
           <View style={[styles.avatarStatus, { backgroundColor: restaurant?.is_open ? C.success : C.error }]} />
         </View>
 
@@ -185,29 +217,21 @@ export default function ProfileScreen() {
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Informações do restaurante</Text>
         <View style={styles.infoCard}>
-          <InfoRow icon="restaurant" label="Nome" value={restaurant?.name || '—'} />
-          {restaurant?.category ? (
+          <InfoRow icon="restaurant"  label="Nome"      value={restaurant?.name        || '—'} />
+          <View style={styles.divider} />
+          <InfoRow icon="category"    label="Categoria" value={restaurant?.category    || '—'} />
+          <View style={styles.divider} />
+          <InfoRow icon="location-on" label="Endereço"  value={restaurant?.address     || '—'} />
+          {restaurant?.phone ? (
             <>
               <View style={styles.divider} />
-              <InfoRow icon="category" label="Categoria" value={restaurant.category} />
+              <InfoRow icon="phone" label="Telefone" value={restaurant.phone} />
             </>
           ) : null}
           {restaurant?.description ? (
             <>
               <View style={styles.divider} />
-              <InfoRow icon="info-outline" label="Descrição" value={restaurant.description} />
-            </>
-          ) : null}
-          {restaurant?.address ? (
-            <>
-              <View style={styles.divider} />
-              <InfoRow icon="location-on" label="Endereço" value={restaurant.address} />
-            </>
-          ) : null}
-          {restaurant?.phone ? (
-            <>
-              <View style={styles.divider} />
-              <InfoRow icon="phone" label="Telefone" value={restaurant.phone} />
+              <InfoRow icon="info-outline" label="Sobre" value={restaurant.description} />
             </>
           ) : null}
         </View>
@@ -216,9 +240,9 @@ export default function ProfileScreen() {
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Dados da conta</Text>
         <View style={styles.infoCard}>
-          <InfoRow icon="person" label="Responsável" value={profile?.name || '—'} />
+          <InfoRow icon="person" label="Responsável" value={profile?.name  || '—'} />
           <View style={styles.divider} />
-          <InfoRow icon="email" label="Email" value={profile?.email || '—'} />
+          <InfoRow icon="email"  label="Email"       value={profile?.email || '—'} />
           {profile?.phone ? (
             <>
               <View style={styles.divider} />
@@ -230,27 +254,65 @@ export default function ProfileScreen() {
 
       {/* ── Actions ── */}
       <View style={styles.actions}>
-        <Button label="Editar restaurante" onPress={openEdit} variant="outline" />
+        <Button label="Editar informações" onPress={openEdit} variant="outline" />
         <Button label="Sair da conta" onPress={handleLogout} variant="danger" style={{ marginTop: 8 }} />
       </View>
 
       {/* ── Edit Modal ── */}
-      <Modal visible={editModalVisible} animationType="slide" presentationStyle="pageSheet">
+      <Modal visible={editModalVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setEditModalVisible(false)}>
         <KeyboardAvoidingView style={styles.modalContainer} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Editar Restaurante</Text>
-            <Pressable onPress={() => setEditModalVisible(false)}>
-              <MaterialIcons name="close" size={24} color={C.text} />
+            <View>
+              <Text style={styles.modalTitle}>Editar informações</Text>
+              <Text style={styles.modalSubtitle}>Os dados são salvos automaticamente</Text>
+            </View>
+            <Pressable onPress={() => setEditModalVisible(false)} style={styles.modalClose}>
+              <MaterialIcons name="close" size={22} color={C.text} />
             </Pressable>
           </View>
-          <ScrollView style={styles.modalContent} showsVerticalScrollIndicator={false}>
+
+          <ScrollView style={styles.modalContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+
+            {/* Restaurante section */}
+            <Text style={styles.fieldSection}>Restaurante</Text>
+
             <Input
-              label="Nome do restaurante"
+              label="Nome do restaurante *"
               value={form.name}
               onChangeText={(v) => setForm({ ...form, name: v })}
-              placeholder="Nome do restaurante"
+              placeholder="Ex: Sushi do João"
               leftIcon="restaurant"
             />
+
+            {/* Categoria picker */}
+            <View style={styles.fieldWrap}>
+              <Text style={styles.fieldLabel}>Categoria</Text>
+              <Pressable style={styles.catSelector} onPress={() => setCatPickerVisible(true)}>
+                <MaterialIcons name="category" size={18} color={form.category ? C.primary : C.textMuted} />
+                <Text style={[styles.catSelectorText, !form.category && styles.catSelectorPlaceholder]}>
+                  {form.category || 'Selecione a categoria'}
+                </Text>
+                <MaterialIcons name="keyboard-arrow-down" size={20} color={C.textMuted} />
+              </Pressable>
+            </View>
+
+            <Input
+              label="Endereço"
+              value={form.address}
+              onChangeText={(v) => setForm({ ...form, address: v })}
+              placeholder="Rua, número, bairro, cidade"
+              leftIcon="location-on"
+            />
+
+            <Input
+              label="Telefone do restaurante"
+              value={form.phone}
+              onChangeText={(v) => setForm({ ...form, phone: v })}
+              placeholder="(11) 9 9999-9999"
+              leftIcon="phone"
+              keyboardType="phone-pad"
+            />
+
             <Input
               label="Descrição"
               value={form.description}
@@ -259,22 +321,78 @@ export default function ProfileScreen() {
               multiline
               numberOfLines={3}
             />
+
             <ImageUploader
               label="Banner do restaurante"
               value={form.banner_url}
               folder="banners"
               onUpload={(url) => setForm({ ...form, banner_url: url })}
-              height={140}
+              height={130}
               placeholder="Toque para adicionar banner"
             />
+
+            {/* Conta section */}
+            <Text style={[styles.fieldSection, { marginTop: 8 }]}>Sua conta</Text>
+
+            {/* Email — read only */}
+            <View style={styles.fieldWrap}>
+              <Text style={styles.fieldLabel}>Email (não editável)</Text>
+              <View style={styles.readonlyField}>
+                <MaterialIcons name="email" size={18} color={C.textMuted} />
+                <Text style={styles.readonlyText}>{profile?.email || '—'}</Text>
+                <MaterialIcons name="lock-outline" size={16} color={C.textMuted} />
+              </View>
+            </View>
+
+            <Input
+              label="Celular pessoal"
+              value={form.ownerPhone}
+              onChangeText={(v) => setForm({ ...form, ownerPhone: v })}
+              placeholder="(11) 9 9999-9999"
+              leftIcon="phone-android"
+              keyboardType="phone-pad"
+            />
+
             <Button
               label={saving ? 'Salvando...' : 'Salvar alterações'}
-              onPress={handleSaveProfile}
+              onPress={handleSave}
               loading={saving}
               style={styles.saveBtn}
             />
           </ScrollView>
         </KeyboardAvoidingView>
+      </Modal>
+
+      {/* ── Category Picker Modal ── */}
+      <Modal visible={catPickerVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setCatPickerVisible(false)}>
+        <View style={styles.catModalContainer}>
+          <View style={styles.catModalHeader}>
+            <Text style={styles.catModalTitle}>Categoria do restaurante</Text>
+            <Pressable onPress={() => setCatPickerVisible(false)} style={styles.modalClose}>
+              <MaterialIcons name="close" size={22} color={C.text} />
+            </Pressable>
+          </View>
+          <FlatList
+            data={CATEGORIES}
+            keyExtractor={(item) => item}
+            contentContainerStyle={{ padding: 16 }}
+            renderItem={({ item }) => {
+              const selected = form.category === item;
+              return (
+                <Pressable
+                  style={[styles.catOption, selected && styles.catOptionSelected]}
+                  onPress={() => {
+                    setForm({ ...form, category: item });
+                    setCatPickerVisible(false);
+                  }}
+                >
+                  <Text style={[styles.catOptionText, selected && styles.catOptionTextSelected]}>{item}</Text>
+                  {selected ? <MaterialIcons name="check" size={20} color={C.primary} /> : null}
+                </Pressable>
+              );
+            }}
+          />
+        </View>
       </Modal>
     </ScrollView>
   );
@@ -307,7 +425,6 @@ const styles = StyleSheet.create({
   },
   heroOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.42)' },
   avatarWrap: { position: 'relative', marginBottom: 12 },
-  avatar: { width: 88, height: 88, borderRadius: 44, borderWidth: 3, borderColor: '#FFFFFF' },
   avatarFallback: {
     width: 88, height: 88, borderRadius: 44,
     backgroundColor: 'rgba(255,255,255,0.22)',
@@ -344,7 +461,7 @@ const styles = StyleSheet.create({
 
   // Sections
   section: { marginTop: 20, paddingHorizontal: Spacing.lg },
-  sectionTitle: { fontSize: 12, fontWeight: '700', color: C.textMuted, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 8 },
+  sectionTitle: { fontSize: 11, fontWeight: '700', color: C.textMuted, letterSpacing: 1.2, textTransform: 'uppercase', marginBottom: 8 },
   infoCard: {
     backgroundColor: C.bg, borderRadius: Radius.lg,
     padding: Spacing.md, borderWidth: 1, borderColor: C.border, ...Shadow.sm,
@@ -355,15 +472,62 @@ const styles = StyleSheet.create({
   divider: { height: 1, backgroundColor: C.border },
 
   // Actions
-  actions: { paddingHorizontal: Spacing.lg, marginTop: 24, marginBottom: 16 },
+  actions: { paddingHorizontal: Spacing.lg, marginTop: 24, marginBottom: 8 },
 
   // Modal
   modalContainer: { flex: 1, backgroundColor: C.bg },
   modalHeader: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    padding: Spacing.lg, borderBottomWidth: 1, borderBottomColor: C.border,
+    padding: Spacing.lg, paddingTop: 20, borderBottomWidth: 1, borderBottomColor: C.border,
   },
-  modalTitle: { fontSize: FontSize.xl, fontWeight: FontWeight.bold, color: C.text },
-  modalContent: { padding: Spacing.lg },
-  saveBtn: { marginBottom: Spacing.xl },
+  modalTitle: { fontSize: 20, fontWeight: '800', color: C.text, letterSpacing: -0.3 },
+  modalSubtitle: { fontSize: 12, color: C.textMuted, marginTop: 2 },
+  modalClose: { padding: 6, borderRadius: 20, backgroundColor: C.surface },
+  modalContent: { flex: 1, padding: Spacing.lg },
+  saveBtn: { marginTop: 8, marginBottom: Spacing.xl },
+
+  // Field sections
+  fieldSection: {
+    fontSize: 11, fontWeight: '700', color: C.textMuted,
+    letterSpacing: 1.2, textTransform: 'uppercase',
+    marginBottom: 12, marginTop: 4,
+  },
+  fieldWrap: { marginBottom: 14 },
+  fieldLabel: { fontSize: 13, fontWeight: '600', color: C.textSecondary, marginBottom: 6 },
+
+  // Category selector
+  catSelector: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: C.surface, borderRadius: Radius.md,
+    borderWidth: 1.5, borderColor: C.border,
+    paddingHorizontal: 14, paddingVertical: 13,
+  },
+  catSelectorText: { flex: 1, fontSize: FontSize.md, color: C.text, fontWeight: '500' },
+  catSelectorPlaceholder: { color: C.textMuted, fontWeight: '400' },
+
+  // Read-only field
+  readonlyField: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: C.surface, borderRadius: Radius.md,
+    borderWidth: 1.5, borderColor: C.border,
+    paddingHorizontal: 14, paddingVertical: 13,
+  },
+  readonlyText: { flex: 1, fontSize: FontSize.md, color: C.textSecondary, fontWeight: '500' },
+
+  // Category picker modal
+  catModalContainer: { flex: 1, backgroundColor: C.bg },
+  catModalHeader: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    padding: Spacing.lg, paddingTop: 20, borderBottomWidth: 1, borderBottomColor: C.border,
+  },
+  catModalTitle: { fontSize: 20, fontWeight: '800', color: C.text },
+  catOption: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingVertical: 16, paddingHorizontal: 14,
+    borderRadius: Radius.md, marginBottom: 6,
+    backgroundColor: C.surface, borderWidth: 1.5, borderColor: C.border,
+  },
+  catOptionSelected: { borderColor: C.primary, backgroundColor: C.primary + '10' },
+  catOptionText: { fontSize: FontSize.md, color: C.text, fontWeight: '500' },
+  catOptionTextSelected: { color: C.primary, fontWeight: '700' },
 });

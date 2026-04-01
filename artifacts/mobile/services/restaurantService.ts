@@ -17,6 +17,8 @@ export async function updateRestaurant(
     name: string;
     description: string;
     address: string;
+    phone: string;
+    category: string;
     banner_url: string;
     latitude: number;
     longitude: number;
@@ -24,6 +26,13 @@ export async function updateRestaurant(
   }>
 ) {
   return await supabase.from('restaurants').update(data).eq('id', id);
+}
+
+export async function updateUserProfile(
+  userId: string,
+  data: Partial<{ name: string; phone: string }>
+) {
+  return await supabase.from('users').update(data).eq('id', userId);
 }
 
 export async function toggleRestaurantOpen(id: string, is_open: boolean) {
