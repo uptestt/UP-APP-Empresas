@@ -47,7 +47,7 @@ const NAV_ITEMS: NavItem[] = [
 const DrawerMenu = forwardRef<DrawerMenuHandle>((_, ref) => {
   const insets = useSafeAreaInsets();
   const [visible, setVisible] = useState(false);
-  const slideAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
+  const slideAnim = useRef(new Animated.Value(DRAWER_WIDTH)).current;
   const overlayAnim = useRef(new Animated.Value(0)).current;
   const { profile, restaurant } = useAuth();
   const pathname = usePathname();
@@ -62,7 +62,7 @@ const DrawerMenu = forwardRef<DrawerMenuHandle>((_, ref) => {
 
   const close = useCallback(() => {
     Animated.parallel([
-      Animated.timing(slideAnim, { toValue: -DRAWER_WIDTH, duration: 220, useNativeDriver: true }),
+      Animated.timing(slideAnim, { toValue: DRAWER_WIDTH, duration: 220, useNativeDriver: true }),
       Animated.timing(overlayAnim, { toValue: 0, duration: 220, useNativeDriver: true }),
     ]).start(() => setVisible(false));
   }, [slideAnim, overlayAnim]);
@@ -88,7 +88,7 @@ const DrawerMenu = forwardRef<DrawerMenuHandle>((_, ref) => {
         <Pressable style={StyleSheet.absoluteFillObject} onPress={close} />
       </Animated.View>
 
-      {/* Drawer panel */}
+      {/* Drawer panel — slides from the RIGHT */}
       <Animated.View
         style={[
           styles.drawer,
@@ -97,6 +97,10 @@ const DrawerMenu = forwardRef<DrawerMenuHandle>((_, ref) => {
       >
         {/* Header */}
         <View style={styles.drawerHeader}>
+          <Pressable onPress={close} hitSlop={12} style={styles.closeBtn}>
+            <MaterialIcons name="close" size={22} color={C.textSecondary} />
+          </Pressable>
+
           {restaurant?.banner_url ? (
             <Image
               source={{ uri: restaurant.banner_url }}
@@ -133,10 +137,6 @@ const DrawerMenu = forwardRef<DrawerMenuHandle>((_, ref) => {
               </Text>
             </View>
           </View>
-
-          <Pressable onPress={close} hitSlop={12} style={styles.closeBtn}>
-            <MaterialIcons name="close" size={22} color={C.textSecondary} />
-          </Pressable>
         </View>
 
         {/* Divider */}
@@ -189,13 +189,13 @@ const styles = StyleSheet.create({
   },
   drawer: {
     position: 'absolute',
-    left: 0,
+    right: 0,
     top: 0,
     bottom: 0,
     width: DRAWER_WIDTH,
     backgroundColor: C.bg,
     shadowColor: '#000',
-    shadowOffset: { width: 4, height: 0 },
+    shadowOffset: { width: -4, height: 0 },
     shadowOpacity: 0.18,
     shadowRadius: 16,
     elevation: 16,
@@ -207,6 +207,14 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 16,
     gap: 12,
+  },
+  closeBtn: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+    backgroundColor: C.surface,
   },
   restaurantLogo: {
     width: 56,
@@ -246,14 +254,6 @@ const styles = StyleSheet.create({
   },
   statusDot: { width: 6, height: 6, borderRadius: 3 },
   statusText: { fontSize: 11, fontWeight: '600' },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 8,
-    backgroundColor: C.surface,
-  },
   divider: { height: 1, backgroundColor: C.border, marginHorizontal: 0 },
   navList: { flex: 1, paddingTop: 8, paddingHorizontal: 12 },
   navItem: {

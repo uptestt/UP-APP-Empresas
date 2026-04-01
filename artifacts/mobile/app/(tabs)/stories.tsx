@@ -89,15 +89,15 @@ export default function StoriesScreen() {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.header}>
-        <Pressable onPress={() => drawerMenuRef.current?.open()} hitSlop={8} style={styles.hamburgerBtn}>
-          <MaterialIcons name="menu" size={26} color={C.text} />
-        </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>Stories</Text>
           <Text style={styles.subtitle}>Promoções e destaques</Text>
         </View>
         <Pressable onPress={() => setModalVisible(true)} style={styles.addBtn}>
           <MaterialIcons name="add" size={24} color="#FFFFFF" />
+        </Pressable>
+        <Pressable onPress={() => drawerMenuRef.current?.open()} hitSlop={8} style={styles.hamburgerBtn}>
+          <MaterialIcons name="menu" size={26} color={C.text} />
         </Pressable>
       </View>
 

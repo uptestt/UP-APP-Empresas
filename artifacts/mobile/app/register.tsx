@@ -8,12 +8,16 @@ import {
   Platform,
   Pressable,
   Image,
+  ActivityIndicator,
+  Modal,
+  FlatList,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
 import { signUp } from '../services/authService';
 import { Spacing, FontSize, FontWeight, Radius } from '../constants/theme';
+import { MaterialIcons } from '@expo/vector-icons';
 
 const L = {
   bg: '#FFFFFF',
@@ -26,37 +30,104 @@ const L = {
   error: '#EF4444',
   errorBg: '#FEF2F2',
   errorBorder: '#FECACA',
+  success: '#22C55E',
+  successBg: '#F0FFF4',
 };
+
+const CATEGORIES = [
+  'Brasileira', 'Italiana', 'Japonesa', 'Mexicana', 'Americana',
+  'Árabe', 'Frutos do Mar', 'Pizzaria', 'Hamburguer', 'Padaria',
+  'Saudável', 'Vegana', 'Café', 'Doceria', 'Outros',
+];
+
+interface CepResult {
+  logradouro: string;
+  bairro: string;
+  localidade: string;
+  uf: string;
+  erro?: boolean;
+}
 
 export default function RegisterScreen() {
   const router = useRouter();
-  const [name, setName] = useState('');
+
+  // Personal fields
+  const [ownerName, setOwnerName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+
+  // Restaurant fields
   const [restaurantName, setRestaurantName] = useState('');
-  const [address, setAddress] = useState('');
   const [description, setDescription] = useState('');
+  const [category, setCategory] = useState('');
+  const [cep, setCep] = useState('');
+  const [address, setAddress] = useState('');
+  const [cepLoading, setCepLoading] = useState(false);
+  const [cepOk, setCepOk] = useState(false);
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [catModalVisible, setCatModalVisible] = useState(false);
+
+  const formatCep = (text: string) => {
+    const digits = text.replace(/\D/g, '').slice(0, 8);
+    if (digits.length > 5) return digits.slice(0, 5) + '-' + digits.slice(5);
+    return digits;
+  };
+
+  const handleCepChange = async (text: string) => {
+    const formatted = formatCep(text);
+    setCep(formatted);
+    setCepOk(false);
+
+    const digits = formatted.replace(/\D/g, '');
+    if (digits.length === 8) {
+      setCepLoading(true);
+      try {
+        const res = await fetch(`https://viacep.com.br/ws/${digits}/json/`);
+        const data: CepResult = await res.json();
+        if (!data.erro) {
+          const fullAddress = [
+            data.logradouro,
+            data.bairro,
+            data.localidade,
+            data.uf,
+          ].filter(Boolean).join(', ');
+          setAddress(fullAddress);
+          setCepOk(true);
+        } else {
+          setAddress('');
+          setError('CEP não encontrado. Verifique e tente novamente.');
+        }
+      } catch {
+        setAddress('');
+      } finally {
+        setCepLoading(false);
+      }
+    } else {
+      setAddress('');
+    }
+  };
 
   const handleRegister = async () => {
-    if (!name.trim() || !restaurantName.trim() || !email.trim() || !password.trim()) {
-      setError('Preencha todos os campos obrigatórios (*)');
-      return;
-    }
-    if (password.length < 6) {
-      setError('A senha deve ter pelo menos 6 caracteres');
-      return;
-    }
-    setLoading(true);
     setError('');
+    if (!ownerName.trim()) { setError('Informe seu nome completo.'); return; }
+    if (!email.trim()) { setError('Informe o email.'); return; }
+    if (!password || password.length < 6) { setError('A senha deve ter no mínimo 6 caracteres.'); return; }
+    if (!restaurantName.trim()) { setError('Informe o nome do restaurante.'); return; }
+    if (!description.trim()) { setError('Informe uma descrição do restaurante.'); return; }
+    if (!category) { setError('Selecione a categoria do restaurante.'); return; }
+    if (!cep || cep.replace(/\D/g, '').length < 8) { setError('Informe o CEP completo.'); return; }
+    if (!address.trim()) { setError('Endereço não carregado. Verifique o CEP.'); return; }
 
-    const { data, error: err } = await signUp(email.trim(), password);
-    if (err || !data?.user) {
+    setLoading(true);
+
+    const { data, error: authErr } = await signUp(email.trim(), password);
+    if (authErr || !data?.user) {
       setLoading(false);
-      setError(err?.message || 'Erro ao criar conta. Tente novamente.');
+      setError(authErr?.message || 'Erro ao criar conta. Tente novamente.');
       return;
     }
 
@@ -68,12 +139,12 @@ export default function RegisterScreen() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         user_id: data.user.id,
-        name: name.trim(),
-        email: email.trim(),
-        phone: phone.trim() || null,
         restaurant_name: restaurantName.trim(),
-        description: description.trim() || null,
-        address: address.trim() || null,
+        description: description.trim(),
+        address: address.trim(),
+        cep: cep.replace(/\D/g, ''),
+        category: category,
+        phone: phone.trim() || null,
       }),
     });
 
@@ -131,26 +202,119 @@ export default function RegisterScreen() {
 
         {error ? (
           <View style={styles.errorBox}>
+            <MaterialIcons name="error-outline" size={16} color={L.error} />
             <Text style={styles.errorText}>{error}</Text>
           </View>
         ) : null}
 
+        {/* Section: Personal */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Seus dados pessoais</Text>
-          <Input label="Nome completo *" value={name} onChangeText={setName} placeholder="Ex: João Silva" leftIcon="person" />
-          <Input label="Email *" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" placeholder="seu@email.com" leftIcon="email" />
-          <Input label="Telefone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="(11) 99999-9999" leftIcon="phone" />
-          <Input label="Senha *" value={password} onChangeText={setPassword} secureTextEntry placeholder="Mínimo 6 caracteres" leftIcon="lock" />
+          <Input
+            label="Nome completo *"
+            value={ownerName}
+            onChangeText={setOwnerName}
+            placeholder="Ex: João Silva"
+            leftIcon="person"
+          />
+          <Input
+            label="Email *"
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            placeholder="seu@email.com"
+            leftIcon="email"
+          />
+          <Input
+            label="Telefone"
+            value={phone}
+            onChangeText={setPhone}
+            keyboardType="phone-pad"
+            placeholder="(11) 99999-9999"
+            leftIcon="phone"
+          />
+          <Input
+            label="Senha *"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            placeholder="Mínimo 6 caracteres"
+            leftIcon="lock"
+          />
         </View>
 
+        {/* Section: Restaurant */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Dados do restaurante</Text>
-          <Input label="Nome do restaurante *" value={restaurantName} onChangeText={setRestaurantName} placeholder="Ex: Pizzaria do João" leftIcon="restaurant" />
-          <Input label="Endereço" value={address} onChangeText={setAddress} placeholder="Rua, número, bairro, cidade" leftIcon="location-on" />
-          <Input label="Descrição" value={description} onChangeText={setDescription} placeholder="Conte um pouco sobre seu restaurante..." multiline numberOfLines={3} />
+
+          <Input
+            label="Nome do restaurante *"
+            value={restaurantName}
+            onChangeText={setRestaurantName}
+            placeholder="Ex: Pizzaria do João"
+            leftIcon="restaurant"
+          />
+
+          <Input
+            label="Descrição *"
+            value={description}
+            onChangeText={setDescription}
+            placeholder="Conte um pouco sobre seu restaurante..."
+            multiline
+            numberOfLines={3}
+          />
+
+          {/* Category picker */}
+          <Text style={styles.fieldLabel}>Categoria *</Text>
+          <Pressable style={styles.catSelector} onPress={() => setCatModalVisible(true)}>
+            <MaterialIcons name="category" size={20} color={category ? L.primary : L.textMuted} />
+            <Text style={[styles.catSelectorText, !category && styles.catSelectorPlaceholder]}>
+              {category || 'Selecione a categoria'}
+            </Text>
+            <MaterialIcons name="keyboard-arrow-down" size={20} color={L.textMuted} />
+          </Pressable>
+
+          {/* CEP */}
+          <View style={styles.cepRow}>
+            <View style={{ flex: 1 }}>
+              <Input
+                label="CEP *"
+                value={cep}
+                onChangeText={handleCepChange}
+                keyboardType="numeric"
+                placeholder="00000-000"
+                leftIcon="location-on"
+                maxLength={9}
+              />
+            </View>
+            {cepLoading && (
+              <View style={styles.cepSpinner}>
+                <ActivityIndicator size="small" color={L.primary} />
+              </View>
+            )}
+            {cepOk && !cepLoading && (
+              <View style={styles.cepSpinner}>
+                <MaterialIcons name="check-circle" size={22} color={L.success} />
+              </View>
+            )}
+          </View>
+
+          {/* Auto-filled address */}
+          {address ? (
+            <View style={styles.addressBubble}>
+              <MaterialIcons name="place" size={16} color={L.primary} />
+              <Text style={styles.addressBubbleText}>{address}</Text>
+            </View>
+          ) : null}
         </View>
 
-        <Button label="Solicitar cadastro" onPress={handleRegister} loading={loading} style={styles.btn} />
+        <Button
+          label="Solicitar cadastro"
+          onPress={handleRegister}
+          loading={loading}
+          style={styles.btn}
+        />
 
         <View style={styles.footer}>
           <Text style={styles.footerText}>Já tem conta? </Text>
@@ -159,6 +323,41 @@ export default function RegisterScreen() {
           </Pressable>
         </View>
       </ScrollView>
+
+      {/* Category modal */}
+      <Modal
+        visible={catModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setCatModalVisible(false)}
+      >
+        <View style={styles.catModalOverlay}>
+          <View style={styles.catModalSheet}>
+            <View style={styles.catModalHandle} />
+            <Text style={styles.catModalTitle}>Selecione a categoria</Text>
+            <FlatList
+              data={CATEGORIES}
+              keyExtractor={(item) => item}
+              renderItem={({ item }) => (
+                <Pressable
+                  style={[styles.catItem, category === item && styles.catItemActive]}
+                  onPress={() => { setCategory(item); setCatModalVisible(false); }}
+                >
+                  <Text style={[styles.catItemText, category === item && styles.catItemTextActive]}>
+                    {item}
+                  </Text>
+                  {category === item && (
+                    <MaterialIcons name="check" size={18} color={L.primary} />
+                  )}
+                </Pressable>
+              )}
+            />
+            <Pressable style={styles.catModalClose} onPress={() => setCatModalVisible(false)}>
+              <Text style={styles.catModalCloseText}>Cancelar</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }
@@ -178,16 +377,75 @@ const styles = StyleSheet.create({
   title: { fontSize: FontSize.lg, fontWeight: FontWeight.semibold, color: L.text, marginTop: 4 },
   subtitle: { fontSize: FontSize.sm, color: L.textSecondary, marginTop: 4 },
   errorBox: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
     backgroundColor: L.errorBg, borderRadius: Radius.md, padding: Spacing.md,
     marginBottom: Spacing.md, borderWidth: 1, borderColor: L.errorBorder,
   },
-  errorText: { color: L.error, fontSize: FontSize.sm },
+  errorText: { color: L.error, fontSize: FontSize.sm, flex: 1 },
   section: { marginBottom: Spacing.lg },
   sectionTitle: { fontSize: FontSize.md, fontWeight: FontWeight.semibold, color: L.text, marginBottom: Spacing.md },
+  fieldLabel: {
+    fontSize: FontSize.sm, fontWeight: FontWeight.semibold,
+    color: L.text, marginBottom: 6, marginTop: 4,
+  },
+  catSelector: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    borderWidth: 1.5, borderColor: L.border, borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md, paddingVertical: 14,
+    backgroundColor: L.surface, marginBottom: Spacing.md,
+  },
+  catSelectorText: { flex: 1, fontSize: FontSize.md, color: L.text },
+  catSelectorPlaceholder: { color: L.textMuted },
+  cepRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cepSpinner: {
+    marginTop: 8, width: 36, height: 36,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  addressBubble: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 6,
+    backgroundColor: '#FFF3EE', borderRadius: Radius.md,
+    padding: Spacing.md, marginTop: -4, marginBottom: Spacing.sm,
+    borderWidth: 1, borderColor: L.primary + '30',
+  },
+  addressBubbleText: { flex: 1, color: L.primary, fontSize: FontSize.sm, lineHeight: 20 },
   btn: { marginBottom: Spacing.lg },
   footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
   footerText: { color: L.textSecondary, fontSize: FontSize.sm },
   footerLink: { color: L.primary, fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
+
+  // Category modal
+  catModalOverlay: {
+    flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end',
+  },
+  catModalSheet: {
+    backgroundColor: L.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    paddingBottom: 32, maxHeight: '75%',
+  },
+  catModalHandle: {
+    width: 40, height: 4, borderRadius: 2, backgroundColor: L.border,
+    alignSelf: 'center', marginTop: 12, marginBottom: 8,
+  },
+  catModalTitle: {
+    fontSize: FontSize.lg, fontWeight: FontWeight.bold, color: L.text,
+    paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md,
+    borderBottomWidth: 1, borderBottomColor: L.border,
+  },
+  catItem: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: Spacing.lg, paddingVertical: 14,
+    borderBottomWidth: 1, borderBottomColor: L.border,
+  },
+  catItemActive: { backgroundColor: '#FFF3EE' },
+  catItemText: { fontSize: FontSize.md, color: L.text },
+  catItemTextActive: { color: L.primary, fontWeight: FontWeight.semibold },
+  catModalClose: {
+    marginHorizontal: Spacing.lg, marginTop: Spacing.md,
+    paddingVertical: 14, borderRadius: Radius.md,
+    backgroundColor: L.surface, alignItems: 'center',
+  },
+  catModalCloseText: { color: L.textSecondary, fontSize: FontSize.md, fontWeight: FontWeight.semibold },
+
+  // Success
   successContainer: {
     flex: 1, backgroundColor: L.bg, alignItems: 'center',
     paddingHorizontal: Spacing.lg, paddingTop: 80, paddingBottom: Spacing.xl,

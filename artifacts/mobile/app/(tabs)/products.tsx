@@ -84,8 +84,16 @@ export default function ProductsScreen() {
   const [editExtraForm, setEditExtraForm] = useState<ExtraEditState>(EMPTY_EXTRA_FORM);
 
   const [migrationWarning, setMigrationWarning] = useState(false);
+  const [typePickerVisible, setTypePickerVisible] = useState(false);
+  const [productType, setProductType] = useState<'normal' | 'opcoes'>('normal');
 
   const openAdd = () => {
+    setTypePickerVisible(true);
+  };
+
+  const openAddWithType = (type: 'normal' | 'opcoes') => {
+    setTypePickerVisible(false);
+    setProductType(type);
     setEditingProduct(null);
     setForm(EMPTY_FORM);
     setExtras([]);
@@ -128,7 +136,11 @@ export default function ProductsScreen() {
   const handleSave = async () => {
     setFormError(null);
     if (!form.name.trim()) { setFormError('O nome do produto é obrigatório.'); return; }
-    if (!form.price.trim() || isNaN(parseFloat(form.price))) { setFormError('Informe um preço válido.'); return; }
+    const isOpcoes = productType === 'opcoes' && !editingProduct;
+    if (!isOpcoes && (!form.price.trim() || isNaN(parseFloat(form.price)))) {
+      setFormError('Informe um preço válido.');
+      return;
+    }
     if (!restaurant) return;
     setSaving(true);
 
@@ -136,7 +148,7 @@ export default function ProductsScreen() {
       restaurant_id: restaurant.id,
       name: form.name.trim(),
       description: form.description.trim() || undefined,
-      price: parseFloat(form.price),
+      price: parseFloat(form.price) || 0,
       image_url: form.image_url || undefined,
       category: form.category || undefined,
       active: form.active,
@@ -145,16 +157,31 @@ export default function ProductsScreen() {
     if (editingProduct) {
       const { error } = await editProduct(editingProduct.id, payload);
       if (error) { setSaving(false); setFormError(error.message || 'Erro ao salvar.'); return; }
+      setSaving(false);
+      setModalVisible(false);
+      refresh();
     } else {
       const result = await addProduct(payload as Omit<Product, 'id' | 'created_at'>);
       if (result?.error) { setSaving(false); setFormError(result.error.message || 'Erro ao salvar.'); return; }
-      // Reload to get the new product's ID for extras
+      // Reload to get the new product's ID
       await refresh();
+      if (productType === 'opcoes') {
+        // Stay open — find the newest product to switch to edit mode for adding opcoes
+        setSaving(false);
+        const newest = [...products].sort((a, b) =>
+          new Date((b as any).created_at || 0).getTime() - new Date((a as any).created_at || 0).getTime()
+        )[0];
+        if (newest) {
+          setEditingProduct(newest);
+          setAddingExtra(true);
+          setExtraForm({ ...EMPTY_EXTRA_FORM, type: 'opcao' });
+        }
+        return;
+      }
+      setSaving(false);
+      setModalVisible(false);
+      refresh();
     }
-
-    setSaving(false);
-    setModalVisible(false);
-    refresh();
   };
 
   const handleAddExtra = async () => {
@@ -164,6 +191,10 @@ export default function ProductsScreen() {
     }
     if (!editingProduct) {
       Alert.alert('Atenção', 'Salve o produto primeiro antes de adicionar opcionais.');
+      return;
+    }
+    if (extras.length >= 10) {
+      Alert.alert('Limite atingido', 'Você pode adicionar no máximo 10 opcionais por produto.');
       return;
     }
     setSavingExtra(true);
@@ -259,9 +290,6 @@ export default function ProductsScreen() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       {/* Header */}
       <View style={styles.header}>
-        <Pressable onPress={() => drawerMenuRef.current?.open()} style={styles.hamburgerBtn} hitSlop={8}>
-          <MaterialIcons name="menu" size={26} color={C.text} />
-        </Pressable>
         <View style={styles.headerCenter}>
           <Text style={styles.title}>Cardápio</Text>
           <Text style={styles.subtitle}>{products.length} {products.length === 1 ? 'item' : 'itens'}</Text>
@@ -269,6 +297,9 @@ export default function ProductsScreen() {
         <Pressable onPress={openAdd} style={styles.addBtn}>
           <MaterialIcons name="add" size={18} color="#FFFFFF" />
           <Text style={styles.addBtnText}>Adicionar</Text>
+        </Pressable>
+        <Pressable onPress={() => drawerMenuRef.current?.open()} style={styles.hamburgerBtn} hitSlop={8}>
+          <MaterialIcons name="menu" size={26} color={C.text} />
         </Pressable>
       </View>
 
@@ -342,7 +373,16 @@ export default function ProductsScreen() {
       <Modal visible={modalVisible} animationType="slide" presentationStyle="pageSheet">
         <KeyboardAvoidingView style={styles.modalContainer} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>{editingProduct ? 'Editar Produto' : 'Novo Produto'}</Text>
+            <View>
+              <Text style={styles.modalTitle}>
+                {editingProduct ? 'Editar Produto' : productType === 'opcoes' ? 'Produto com Opções' : 'Novo Produto'}
+              </Text>
+              {!editingProduct && productType === 'opcoes' && (
+                <Text style={styles.modalSubtitleOpcoes}>
+                  Salve e depois adicione as opções
+                </Text>
+              )}
+            </View>
             <Pressable onPress={() => { setModalVisible(false); refresh(); }} hitSlop={8}>
               <MaterialIcons name="close" size={24} color={C.text} />
             </Pressable>
@@ -460,10 +500,22 @@ export default function ProductsScreen() {
                     <Text style={styles.extrasSectionSub}>Adicionais e opções para o cliente escolher</Text>
                   </View>
                   {!addingExtra && !editingExtra && (
-                    <Pressable onPress={() => { setAddingExtra(true); setExtraForm(EMPTY_EXTRA_FORM); }} style={styles.addExtraBtn}>
-                      <MaterialIcons name="add" size={18} color={C.primary} />
-                      <Text style={styles.addExtraBtnText}>Novo</Text>
-                    </Pressable>
+                    <View>
+                      <Pressable
+                        onPress={() => {
+                          if (extras.length >= 10) {
+                            Alert.alert('Limite atingido', 'Máximo de 10 opcionais por produto.');
+                            return;
+                          }
+                          setAddingExtra(true);
+                          setExtraForm(productType === 'opcoes' ? { ...EMPTY_EXTRA_FORM, type: 'opcao' } : EMPTY_EXTRA_FORM);
+                        }}
+                        style={[styles.addExtraBtn, extras.length >= 10 && { opacity: 0.4 }]}
+                      >
+                        <MaterialIcons name="add" size={18} color={C.primary} />
+                        <Text style={styles.addExtraBtnText}>Novo {extras.length > 0 ? `(${extras.length}/10)` : ''}</Text>
+                      </Pressable>
+                    </View>
                   )}
                 </View>
 
@@ -699,6 +751,52 @@ export default function ProductsScreen() {
           </ScrollView>
         </KeyboardAvoidingView>
       </Modal>
+
+      {/* ── Type Picker Modal ── */}
+      <Modal
+        visible={typePickerVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setTypePickerVisible(false)}
+      >
+        <Pressable style={styles.typePickerOverlay} onPress={() => setTypePickerVisible(false)}>
+          <View style={styles.typePickerSheet}>
+            <View style={styles.typePickerHandle} />
+            <Text style={styles.typePickerTitle}>Qual tipo de produto?</Text>
+            <Text style={styles.typePickerSubtitle}>Escolha como este item aparece no cardápio</Text>
+
+            <Pressable style={styles.typeCard} onPress={() => openAddWithType('normal')}>
+              <View style={[styles.typeCardIcon, { backgroundColor: '#FFF3EE' }]}>
+                <MaterialIcons name="fastfood" size={32} color={C.primary} />
+              </View>
+              <View style={styles.typeCardText}>
+                <Text style={styles.typeCardTitle}>Produto Normal</Text>
+                <Text style={styles.typeCardDesc}>
+                  Item com preço fixo. Pode ter adicionais (ex: queijo, bacon) que somam ao valor base.
+                </Text>
+              </View>
+              <MaterialIcons name="chevron-right" size={22} color={C.textMuted} />
+            </Pressable>
+
+            <Pressable style={styles.typeCard} onPress={() => openAddWithType('opcoes')}>
+              <View style={[styles.typeCardIcon, { backgroundColor: '#EEF2FF' }]}>
+                <MaterialIcons name="tune" size={32} color="#6366F1" />
+              </View>
+              <View style={styles.typeCardText}>
+                <Text style={styles.typeCardTitle}>Produto com Opções</Text>
+                <Text style={styles.typeCardDesc}>
+                  O cliente escolhe entre variações (ex: Frango, Carne, Vegano). Cada opção tem foto, nome e valor.
+                </Text>
+              </View>
+              <MaterialIcons name="chevron-right" size={22} color={C.textMuted} />
+            </Pressable>
+
+            <Pressable style={styles.typePickerCancel} onPress={() => setTypePickerVisible(false)}>
+              <Text style={styles.typePickerCancelText}>Cancelar</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -766,6 +864,7 @@ const styles = StyleSheet.create({
     padding: Spacing.lg, borderBottomWidth: 1, borderBottomColor: C.border,
   },
   modalTitle: { color: C.text, fontSize: FontSize.xl, fontWeight: FontWeight.bold },
+  modalSubtitleOpcoes: { color: '#6366F1', fontSize: FontSize.xs, marginTop: 2 },
   modalContent: { padding: Spacing.lg },
   switchRow: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
@@ -883,4 +982,51 @@ const styles = StyleSheet.create({
   },
   migrationSqlText: { fontSize: 11, color: '#7DD3FC', fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
   migrationHint: { fontSize: 10, color: '#92400E' },
+
+  // Type picker
+  typePickerOverlay: {
+    flex: 1, backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  typePickerSheet: {
+    backgroundColor: C.bg,
+    borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    paddingHorizontal: Spacing.lg, paddingBottom: 40,
+  },
+  typePickerHandle: {
+    width: 40, height: 4, borderRadius: 2,
+    backgroundColor: C.border, alignSelf: 'center',
+    marginTop: 12, marginBottom: 20,
+  },
+  typePickerTitle: {
+    fontSize: FontSize.xl, fontWeight: FontWeight.bold,
+    color: C.text, marginBottom: 4,
+  },
+  typePickerSubtitle: {
+    fontSize: FontSize.sm, color: C.textSecondary, marginBottom: Spacing.lg,
+  },
+  typeCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 14,
+    borderWidth: 1.5, borderColor: C.border, borderRadius: 16,
+    padding: Spacing.md, marginBottom: 12,
+    backgroundColor: C.bg,
+  },
+  typeCardIcon: {
+    width: 60, height: 60, borderRadius: 16,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  typeCardText: { flex: 1 },
+  typeCardTitle: {
+    fontSize: FontSize.md, fontWeight: FontWeight.bold, color: C.text, marginBottom: 4,
+  },
+  typeCardDesc: {
+    fontSize: FontSize.xs, color: C.textSecondary, lineHeight: 18,
+  },
+  typePickerCancel: {
+    marginTop: 4, paddingVertical: 14, borderRadius: Radius.md,
+    backgroundColor: C.surface, alignItems: 'center',
+  },
+  typePickerCancelText: {
+    color: C.textSecondary, fontSize: FontSize.md, fontWeight: FontWeight.semibold,
+  },
 });

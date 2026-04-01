@@ -353,9 +353,6 @@ export default function OrdersScreen() {
       <View style={styles.topBar}>
         {/* Row 1: title + status */}
         <View style={styles.topRow}>
-          <Pressable onPress={() => drawerMenuRef.current?.open()} hitSlop={10} style={styles.hamburgerBtn}>
-            <MaterialIcons name="menu" size={26} color="#FFFFFF" />
-          </Pressable>
           <Text style={styles.headerTitle}>Pedidos</Text>
           <View style={[styles.statusPill, { backgroundColor: restaurant?.is_open ? 'rgba(34,197,94,0.25)' : 'rgba(239,68,68,0.25)' }]}>
             <View style={[styles.statusDot, { backgroundColor: restaurant?.is_open ? '#22C55E' : '#EF4444' }]} />
@@ -363,6 +360,9 @@ export default function OrdersScreen() {
               {restaurant?.is_open ? 'Aberto' : 'Fechado'}
             </Text>
           </View>
+          <Pressable onPress={() => drawerMenuRef.current?.open()} hitSlop={10} style={styles.hamburgerBtn}>
+            <MaterialIcons name="menu" size={26} color="#FFFFFF" />
+          </Pressable>
         </View>
 
         {/* Row 2: earnings highlight */}

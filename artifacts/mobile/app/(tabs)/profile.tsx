@@ -113,10 +113,10 @@ export default function ProfileScreen() {
         )}
         <View style={styles.bannerOverlay} />
         <View style={styles.bannerContent}>
+          <Badge variant={restaurant?.status === 'approved' ? 'approved' : 'pending'} />
           <Pressable onPress={() => drawerMenuRef.current?.open()} style={styles.hamburgerBtn} hitSlop={8}>
             <MaterialIcons name="menu" size={26} color="#FFFFFF" />
           </Pressable>
-          <Badge variant={restaurant?.status === 'approved' ? 'approved' : 'pending'} />
         </View>
       </View>
 

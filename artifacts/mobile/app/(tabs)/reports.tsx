@@ -170,12 +170,12 @@ export default function ReportsScreen() {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.header}>
-        <Pressable onPress={() => drawerMenuRef.current?.open()} hitSlop={8} style={styles.hamburgerBtn}>
-          <MaterialIcons name="menu" size={26} color={C.text} />
-        </Pressable>
         <Text style={[styles.headerTitle, { flex: 1 }]}>Financeiro</Text>
         <Pressable onPress={load} style={styles.refreshBtn} hitSlop={8}>
           <MaterialIcons name="refresh" size={22} color={C.primary} />
+        </Pressable>
+        <Pressable onPress={() => drawerMenuRef.current?.open()} hitSlop={8} style={styles.hamburgerBtn}>
+          <MaterialIcons name="menu" size={26} color={C.text} />
         </Pressable>
       </View>
 
