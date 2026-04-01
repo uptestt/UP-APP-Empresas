@@ -1007,17 +1007,6 @@ export default function ProductsScreen() {
               </Pressable>
             </View>
 
-            {/* Client app guide */}
-            <View style={styles.secGuideCard}>
-              <Text style={styles.secGuideTitle}>📲 Como usar no app do cliente</Text>
-              <Text style={styles.secGuideText}>
-                {'1. Busque as seções:\n'}
-                <Text style={styles.secGuideCode}>{'GET menu_sections?restaurant_id=<id>&active=true\n   ORDER BY sort_order ASC\n\n'}</Text>
-                {'2. Monte as abas de filtro com os nomes das seções.\n\n'}
-                {'3. Ao clicar numa aba, busque os produtos:\n'}
-                <Text style={styles.secGuideCode}>{'GET products?restaurant_id=<id>&category=<nome_seção>'}</Text>
-              </Text>
-            </View>
           </ScrollView>
         </View>
       </Modal>
