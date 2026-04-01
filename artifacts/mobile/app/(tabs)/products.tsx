@@ -946,7 +946,7 @@ export default function ProductsScreen() {
                       </Pressable>
                       <Switch
                         value={sec.active}
-                        onValueChange={(val) => editSection(sec.id, { active: val })}
+                        onValueChange={(val) => { void editSection(sec.id, { active: val }); }}
                         trackColor={{ false: C.border, true: C.primary }}
                         thumbColor="#FFFFFF"
                         style={{ transform: [{ scaleX: 0.8 }, { scaleY: 0.8 }] }}

@@ -6,6 +6,7 @@ import {
   ActivityIndicator,
   ViewStyle,
   TextStyle,
+  StyleProp,
 } from 'react-native';
 import { Radius, FontSize, FontWeight, Spacing } from '../../constants/theme';
 
@@ -23,7 +24,7 @@ interface ButtonProps {
   size?: 'sm' | 'md' | 'lg';
   loading?: boolean;
   disabled?: boolean;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
   textStyle?: TextStyle;
 }
 
@@ -49,7 +50,7 @@ export function Button({
         pressed && !isDisabled && styles.pressed,
         isDisabled && styles.disabled,
         style,
-      ]}
+      ] as StyleProp<ViewStyle>}
     >
       {loading ? (
         <ActivityIndicator

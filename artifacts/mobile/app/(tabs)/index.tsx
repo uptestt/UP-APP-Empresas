@@ -342,7 +342,7 @@ export default function OrdersScreen() {
   const activeTabDef = TABS.find(t => t.key === activeTab) ?? TABS[0];
   const filteredOrders = activeTab === 'all'
     ? orders.filter(o => ['pending','preparing','ready','delivering'].includes(o.status))
-    : orders.filter(o => activeTabDef.statuses.includes(o.status as any));
+    : orders.filter(o => (activeTabDef.statuses as readonly string[]).includes(o.status));
 
   const countFor = (statuses: readonly string[]) => orders.filter(o => statuses.includes(o.status)).length;
 
