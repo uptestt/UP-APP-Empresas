@@ -25,6 +25,9 @@ export interface Driver {
 export interface Order {
   id: string;
   restaurant_id: string;
+  user_id?: string;
+  client_phone?: string;
+  client_name?: string;
   created_at: string;
   status: 'pending' | 'preparing' | 'ready' | 'delivering' | 'delivered' | 'cancelled';
   total: number;
@@ -66,8 +69,8 @@ export async function fetchOrders(restaurantId: string) {
 
   const orderIds = ordersRaw.map((o: any) => o.id);
 
-  // 2. Fetch order_items (flat) + drivers in parallel
-  const [itemsRes, driversRes] = await Promise.all([
+  // 2. Fetch order_items (flat) + drivers + client phones in parallel
+  const [itemsRes, driversRes, clientsRes] = await Promise.all([
     orderIds.length > 0
       ? supabase.from('order_items').select('*').in('order_id', orderIds)
       : Promise.resolve({ data: [] as any[], error: null }),
@@ -75,6 +78,12 @@ export async function fetchOrders(restaurantId: string) {
       const ids = [...new Set(ordersRaw.map((o: any) => o.driver_id).filter(Boolean))];
       return ids.length > 0
         ? supabase.from('users').select('id, name, email, phone').in('id', ids)
+        : Promise.resolve({ data: [] as any[], error: null });
+    })(),
+    (() => {
+      const ids = [...new Set(ordersRaw.map((o: any) => o.user_id).filter(Boolean))];
+      return ids.length > 0
+        ? supabase.from('users').select('id, name, phone').in('id', ids)
         : Promise.resolve({ data: [] as any[], error: null });
     })(),
   ]);
@@ -127,15 +136,20 @@ export async function fetchOrders(restaurantId: string) {
     });
   });
 
-  // 5. Build driver map
+  // 5. Build driver map + client map
   const driverMap: Record<string, Driver> = {};
   (driversRes.data || []).forEach((d: any) => { driverMap[d.id] = d; });
+
+  const clientMap: Record<string, { phone?: string; name?: string }> = {};
+  (clientsRes.data || []).forEach((u: any) => { clientMap[u.id] = { phone: u.phone, name: u.name }; });
 
   // 6. Merge everything
   const orders = ordersRaw.map((o: any) => ({
     ...o,
     order_items: itemsMap[o.id] || [],
     driver: o.driver_id ? driverMap[o.driver_id] : undefined,
+    client_phone: o.user_id ? (clientMap[o.user_id]?.phone || undefined) : undefined,
+    client_name: o.user_id ? (clientMap[o.user_id]?.name || undefined) : undefined,
   })) as Order[];
 
   return { data: orders, error: null };

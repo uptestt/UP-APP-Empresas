@@ -330,7 +330,7 @@ export default function ProductsScreen() {
         </View>
         <Pressable onPress={() => setSectionsModalVisible(true)} style={styles.sectionsBtn}>
           <MaterialIcons name="category" size={18} color={C.primary} />
-          <Text style={styles.sectionsBtnText}>Seções</Text>
+          <Text style={styles.sectionsBtnText}>Grupos</Text>
         </Pressable>
         <Pressable onPress={openAdd} style={styles.addBtn}>
           <MaterialIcons name="add" size={18} color="#FFFFFF" />
@@ -511,40 +511,55 @@ export default function ProductsScreen() {
               />
             )}
 
-            {/* Categoria / Seção */}
+            {/* Grupos do restaurante */}
             <View style={styles.categorySection}>
               <View style={styles.categoryLabelRow}>
-                <Text style={styles.categoryLabel}>Seção do cardápio <Text style={styles.required}>*</Text></Text>
-                {sections.length === 0 && (
+                <Text style={styles.categoryLabel}>Grupo do produto</Text>
+                {sections.length > 0 && (
                   <Pressable onPress={() => setSectionsModalVisible(true)}>
-                    <Text style={styles.categoryManageLink}>+ Criar seções</Text>
+                    <Text style={styles.categoryManageLink}>Gerenciar grupos</Text>
                   </Pressable>
                 )}
               </View>
-              {sections.length > 0 && (
-                <Text style={styles.categoryHint}>
-                  {sections.length} seção{sections.length !== 1 ? 'ões' : ''} criada{sections.length !== 1 ? 's' : ''}
-                  {' · '}<Text onPress={() => setSectionsModalVisible(true)} style={{ color: C.primary, fontWeight: '600' }}>Gerenciar</Text>
-                </Text>
+
+              {sections.length === 0 ? (
+                <View style={styles.noGroupsBox}>
+                  <MaterialIcons name="category" size={28} color={C.textMuted} />
+                  <Text style={styles.noGroupsTitle}>Nenhum grupo criado</Text>
+                  <Text style={styles.noGroupsText}>
+                    Crie grupos como "Lanches", "Bebidas", "Porções" para organizar o cardápio do seu restaurante.
+                  </Text>
+                  <Pressable style={styles.createGroupBtn} onPress={() => setSectionsModalVisible(true)}>
+                    <MaterialIcons name="add" size={16} color="#FFFFFF" />
+                    <Text style={styles.createGroupBtnText}>Criar meu primeiro grupo</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <View style={styles.categoryGrid}>
+                  {sections.filter(s => s.active).map((section) => {
+                    const selected = form.category === section.name;
+                    return (
+                      <Pressable
+                        key={section.id}
+                        onPress={() => setForm({ ...form, category: section.name })}
+                        style={[styles.categoryChip, selected && styles.categoryChipSelected]}
+                      >
+                        {section.emoji ? (
+                          <Text style={styles.categoryChipEmoji}>{section.emoji}</Text>
+                        ) : null}
+                        <Text style={[styles.categoryChipText, selected && styles.categoryChipTextSelected]}>{section.name}</Text>
+                      </Pressable>
+                    );
+                  })}
+                  <Pressable
+                    style={styles.categoryChipNew}
+                    onPress={() => setSectionsModalVisible(true)}
+                  >
+                    <MaterialIcons name="add" size={14} color={C.primary} />
+                    <Text style={styles.categoryChipNewText}>Novo grupo</Text>
+                  </Pressable>
+                </View>
               )}
-              <View style={styles.categoryGrid}>
-                {categoryList.map((cat) => {
-                  const section = sections.find(s => s.name === cat);
-                  const selected = form.category === cat;
-                  return (
-                    <Pressable
-                      key={cat}
-                      onPress={() => setForm({ ...form, category: cat })}
-                      style={[styles.categoryChip, selected && styles.categoryChipSelected]}
-                    >
-                      {section?.emoji ? (
-                        <Text style={styles.categoryChipEmoji}>{section.emoji}</Text>
-                      ) : null}
-                      <Text style={[styles.categoryChipText, selected && styles.categoryChipTextSelected]}>{cat}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
             </View>
 
             {/* Disponibilidade */}
@@ -898,8 +913,8 @@ export default function ProductsScreen() {
           {/* Header */}
           <View style={styles.secMgrHeader}>
             <View>
-              <Text style={styles.secMgrTitle}>Seções do Cardápio</Text>
-              <Text style={styles.secMgrSubtitle}>As abas que aparecem no app dos clientes</Text>
+              <Text style={styles.secMgrTitle}>Grupos do Cardápio</Text>
+              <Text style={styles.secMgrSubtitle}>Grupos criados pelo seu restaurante</Text>
             </View>
             <Pressable onPress={() => setSectionsModalVisible(false)} style={styles.secMgrClose}>
               <MaterialIcons name="close" size={22} color={C.text} />
@@ -911,7 +926,7 @@ export default function ProductsScreen() {
             <View style={styles.secMgrInfoBanner}>
               <MaterialIcons name="info-outline" size={20} color="#1D4ED8" />
               <Text style={styles.secMgrInfoText}>
-                Crie as seções do seu cardápio (ex: Poke, Combos, Bebidas). O app do cliente vai mostrar cada seção como uma aba de filtro.
+                Crie os grupos do seu cardápio (ex: Lanches, Combos, Bebidas, Porções). Cada produto que você cadastrar pertence a um grupo.
               </Text>
             </View>
 
@@ -921,8 +936,8 @@ export default function ProductsScreen() {
             ) : sections.length === 0 ? (
               <View style={styles.secMgrEmpty}>
                 <Text style={styles.secMgrEmptyEmoji}>🗂️</Text>
-                <Text style={styles.secMgrEmptyTitle}>Nenhuma seção ainda</Text>
-                <Text style={styles.secMgrEmptyDesc}>Crie suas seções abaixo. Elas vão aparecer como abas no app do cliente.</Text>
+                <Text style={styles.secMgrEmptyTitle}>Nenhum grupo ainda</Text>
+                <Text style={styles.secMgrEmptyDesc}>Crie seus grupos abaixo para organizar o cardápio.</Text>
               </View>
             ) : (
               <View style={styles.secList}>
@@ -952,7 +967,7 @@ export default function ProductsScreen() {
                         style={{ transform: [{ scaleX: 0.8 }, { scaleY: 0.8 }] }}
                       />
                       <Pressable
-                        onPress={() => Alert.alert('Excluir seção', `Deseja excluir "${sec.name}"?`, [
+                        onPress={() => Alert.alert('Excluir grupo', `Deseja excluir "${sec.name}"?`, [
                           { text: 'Cancelar', style: 'cancel' },
                           { text: 'Excluir', style: 'destructive', onPress: () => removeSection(sec.id) },
                         ])}
@@ -968,7 +983,7 @@ export default function ProductsScreen() {
 
             {/* Add new section form */}
             <View style={styles.secAddCard}>
-              <Text style={styles.secAddTitle}>Nova Seção</Text>
+              <Text style={styles.secAddTitle}>Novo Grupo</Text>
 
               {/* Emoji picker */}
               <Text style={styles.secAddLabel}>Ícone</Text>
@@ -985,12 +1000,12 @@ export default function ProductsScreen() {
               </ScrollView>
 
               {/* Name input */}
-              <Text style={styles.secAddLabel}>Nome da seção</Text>
+              <Text style={styles.secAddLabel}>Nome do grupo</Text>
               <TextInput
                 style={styles.secNameInput}
                 value={newSectionName}
                 onChangeText={setNewSectionName}
-                placeholder="Ex: Poke, Combos, Bebidas..."
+                placeholder="Ex: Lanches, Combos, Bebidas, Porções..."
                 placeholderTextColor={C.textMuted}
                 returnKeyType="done"
                 onSubmitEditing={handleAddSection}
@@ -1006,7 +1021,7 @@ export default function ProductsScreen() {
                 ) : (
                   <>
                     <MaterialIcons name="add" size={18} color="#FFFFFF" />
-                    <Text style={styles.secAddBtnText}>Adicionar seção</Text>
+                    <Text style={styles.secAddBtnText}>Criar grupo</Text>
                   </>
                 )}
               </Pressable>
@@ -1129,6 +1144,25 @@ const styles = StyleSheet.create({
   categoryChipSelected: { borderColor: C.primary, backgroundColor: C.primary + '15' },
   categoryChipText: { fontSize: FontSize.sm, color: C.textSecondary, fontWeight: FontWeight.medium },
   categoryChipTextSelected: { color: C.primary, fontWeight: FontWeight.bold },
+  categoryChipNew: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    paddingHorizontal: 12, paddingVertical: 8, borderRadius: Radius.full,
+    borderWidth: 1.5, borderColor: C.primary + '50', backgroundColor: C.primary + '08',
+  },
+  categoryChipNewText: { fontSize: FontSize.sm, color: C.primary, fontWeight: FontWeight.semibold },
+  noGroupsBox: {
+    alignItems: 'center', paddingVertical: Spacing.xl, paddingHorizontal: Spacing.md,
+    backgroundColor: C.surface, borderRadius: Radius.lg, borderWidth: 1, borderColor: C.border,
+    borderStyle: 'dashed', gap: 6,
+  },
+  noGroupsTitle: { color: C.text, fontSize: FontSize.md, fontWeight: FontWeight.semibold, marginTop: 4 },
+  noGroupsText: { color: C.textSecondary, fontSize: FontSize.sm, textAlign: 'center', lineHeight: 20 },
+  createGroupBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    backgroundColor: C.primary, borderRadius: Radius.full,
+    paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, marginTop: 4,
+  },
+  createGroupBtnText: { color: '#FFFFFF', fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
 
   // Extras section
   extrasSection: { borderTopWidth: 1, borderTopColor: C.border, paddingTop: Spacing.lg, marginTop: Spacing.sm },

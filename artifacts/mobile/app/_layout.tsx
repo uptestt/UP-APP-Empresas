@@ -80,16 +80,6 @@ function AppSplash({ visible }: { visible: boolean }) {
   const logoOpacity  = useRef(new Animated.Value(0)).current;
   const pulseAnim    = useRef(new Animated.Value(1)).current;
 
-  // Fork slides in from left
-  const forkX        = useRef(new Animated.Value(-width * 0.55)).current;
-  const forkOpacity  = useRef(new Animated.Value(0)).current;
-  const forkRotate   = useRef(new Animated.Value(-15)).current;
-
-  // Spoon slides in from right
-  const spoonX       = useRef(new Animated.Value(width * 0.55)).current;
-  const spoonOpacity = useRef(new Animated.Value(0)).current;
-  const spoonRotate  = useRef(new Animated.Value(15)).current;
-
   const textOpacity  = useRef(new Animated.Value(0)).current;
   const dotsAnim     = useRef(new Animated.Value(0)).current;
 
@@ -97,7 +87,7 @@ function AppSplash({ visible }: { visible: boolean }) {
   const plateScale   = useRef(new Animated.Value(0)).current;
   const plateOpacity = useRef(new Animated.Value(0)).current;
 
-  const SPLASH_MIN_MS = 25_000;
+  const SPLASH_MIN_MS = 6_000;
   const [show, setShow] = useState(true);
   const [minTimeReady, setMinTimeReady] = useState(false);
   const [animReady, setAnimReady] = useState(false);
@@ -108,7 +98,7 @@ function AppSplash({ visible }: { visible: boolean }) {
   }, []);
 
   useEffect(() => {
-    // Sequence: logo pops in → utensils slide in → plate appears → text
+    // Sequence: logo pops in → plate + text appear
     Animated.sequence([
       Animated.delay(180),
       // Logo pops in
@@ -116,18 +106,7 @@ function AppSplash({ visible }: { visible: boolean }) {
         Animated.spring(logoScale, { toValue: 1, useNativeDriver: true, tension: 65, friction: 7 }),
         Animated.timing(logoOpacity, { toValue: 1, duration: 450, useNativeDriver: true }),
       ]),
-      Animated.delay(120),
-      // Fork + spoon slide in simultaneously
-      Animated.parallel([
-        Animated.spring(forkX, { toValue: -90, useNativeDriver: true, tension: 50, friction: 9 }),
-        Animated.timing(forkOpacity, { toValue: 1, duration: 400, useNativeDriver: true }),
-        Animated.spring(forkRotate, { toValue: -25, useNativeDriver: true, tension: 45, friction: 9 }),
-
-        Animated.spring(spoonX, { toValue: 90, useNativeDriver: true, tension: 50, friction: 9 }),
-        Animated.timing(spoonOpacity, { toValue: 1, duration: 400, useNativeDriver: true }),
-        Animated.spring(spoonRotate, { toValue: 25, useNativeDriver: true, tension: 45, friction: 9 }),
-      ]),
-      Animated.delay(80),
+      Animated.delay(200),
       // Plate + text come in
       Animated.parallel([
         Animated.spring(plateScale, { toValue: 1, useNativeDriver: true, tension: 60, friction: 8 }),
@@ -160,13 +139,9 @@ function AppSplash({ visible }: { visible: boolean }) {
 
   if (!show) return null;
 
-  const forkDeg  = forkRotate.interpolate({ inputRange: [-90, 90], outputRange: ['-90deg', '90deg'] });
-  const spoonDeg = spoonRotate.interpolate({ inputRange: [-90, 90], outputRange: ['-90deg', '90deg'] });
-
   return (
     <Animated.View style={[styles.splashContainer, { opacity: fadeAnim }]}>
       <View style={styles.splashBg} />
-
 
       {/* Large background plate icon — very subtle */}
       <Animated.View style={[styles.plateBg, { opacity: plateOpacity, transform: [{ scale: plateScale }] }]}>
@@ -183,22 +158,6 @@ function AppSplash({ visible }: { visible: boolean }) {
           <SteamWisp delay={200}  offsetX={-12} duration={3000} height={65} />
         </View>
       )}
-
-      {/* Fork — left */}
-      <Animated.View style={[styles.utensil, styles.utensilLeft, {
-        opacity: forkOpacity,
-        transform: [{ translateX: forkX }, { rotate: forkDeg }],
-      }]}>
-        <MaterialIcons name="restaurant" size={56} color="rgba(255,255,255,0.75)" />
-      </Animated.View>
-
-      {/* Spoon/knife — right */}
-      <Animated.View style={[styles.utensil, styles.utensilRight, {
-        opacity: spoonOpacity,
-        transform: [{ translateX: spoonX }, { rotate: spoonDeg }],
-      }]}>
-        <MaterialIcons name="local-dining" size={56} color="rgba(255,255,255,0.75)" />
-      </Animated.View>
 
       {/* Logo — center */}
       <Animated.View style={[styles.logoWrap, {
@@ -352,16 +311,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
 
-  // Utensils
-  utensil: {
-    position: 'absolute',
-  },
-  utensilLeft: {
-    top: height / 2 - 28,
-  },
-  utensilRight: {
-    top: height / 2 - 28,
-  },
+
 
   // Logo
   logoWrap: {

@@ -14,6 +14,8 @@ import {
   KeyboardAvoidingView,
   Keyboard,
   TouchableWithoutFeedback,
+  Linking,
+  Alert,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -202,6 +204,30 @@ function OrderCard({ order, onAction }: { order: Order; onAction: (id: string, s
           </View>
           <MaterialIcons name="check-circle" size={18} color={C.success} />
         </View>
+      )}
+
+      {/* Contact client button — only for active orders with phone */}
+      {expanded && order.client_phone && ['preparing', 'ready', 'delivering'].includes(order.status) && (
+        <Pressable
+          style={styles.callClientBtn}
+          onPress={() => {
+            const phone = order.client_phone!.replace(/\D/g, '');
+            Linking.openURL(`tel:${phone}`).catch(() =>
+              Alert.alert('Não foi possível abrir o discador', 'Verifique o telefone: ' + order.client_phone)
+            );
+          }}
+        >
+          <MaterialIcons name="phone" size={16} color="#FFFFFF" />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.callClientLabel}>Ligar para o cliente</Text>
+            {order.client_name ? (
+              <Text style={styles.callClientPhone}>{order.client_name} · {order.client_phone}</Text>
+            ) : (
+              <Text style={styles.callClientPhone}>{order.client_phone}</Text>
+            )}
+          </View>
+          <MaterialIcons name="chevron-right" size={18} color="rgba(255,255,255,0.8)" />
+        </Pressable>
       )}
 
       <View style={styles.orderFooter}>
@@ -715,4 +741,24 @@ const styles = StyleSheet.create({
   modalActions: { flexDirection: 'row', gap: Spacing.sm },
   noItemsHint: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 },
   noItemsHintText: { color: C.textMuted, fontSize: FontSize.xs },
+  callClientBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    backgroundColor: '#16A34A',
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    marginBottom: Spacing.xs,
+  },
+  callClientLabel: {
+    color: '#FFFFFF',
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.semibold,
+  },
+  callClientPhone: {
+    color: 'rgba(255,255,255,0.85)',
+    fontSize: FontSize.xs,
+    marginTop: 1,
+  },
 });
