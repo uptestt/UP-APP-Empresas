@@ -12,6 +12,7 @@ import {
   Platform,
 } from 'react-native';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../contexts/AuthContext';
@@ -35,6 +36,16 @@ const C = {
   success: '#22C55E',
   error: '#EF4444',
 };
+
+function initials(name?: string) {
+  if (!name) return '?';
+  return name
+    .split(' ')
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join('')
+    .toUpperCase();
+}
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
@@ -76,15 +87,11 @@ export default function ProfileScreen() {
 
   const handleLogout = async () => {
     const doSignOut = async () => {
-      if (session?.user?.id) {
-        await unregisterPushToken(session.user.id);
-      }
+      if (session?.user?.id) await unregisterPushToken(session.user.id);
       await signOut();
     };
     if (Platform.OS === 'web') {
-      if (window.confirm('Deseja sair da sua conta?')) {
-        await doSignOut();
-      }
+      if (window.confirm('Deseja sair da sua conta?')) await doSignOut();
     } else {
       Alert.alert('Sair', 'Deseja sair da sua conta?', [
         { text: 'Cancelar', style: 'cancel' },
@@ -102,44 +109,67 @@ export default function ProfileScreen() {
     setEditModalVisible(true);
   };
 
+  const approved = restaurant?.status === 'approved';
+
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top }]}
+      contentContainerStyle={{ paddingBottom: 40 }}
       showsVerticalScrollIndicator={false}
     >
-      {/* Banner */}
-      <View style={styles.bannerContainer}>
+      {/* ── Hero Header ── */}
+      <View style={[styles.hero, { paddingTop: insets.top + 16 }]}>
         {restaurant?.banner_url ? (
-          <Image source={{ uri: restaurant.banner_url }} style={styles.banner} contentFit="cover" />
+          <>
+            <Image source={{ uri: restaurant.banner_url }} style={StyleSheet.absoluteFillObject} contentFit="cover" />
+            <View style={styles.heroOverlay} />
+          </>
         ) : (
-          <View style={styles.bannerPlaceholder}>
-            <MaterialIcons name="store" size={48} color={C.textMuted} />
-          </View>
+          <LinearGradient
+            colors={['#BF3E0A', '#E8581A', '#F97316']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFillObject}
+          />
         )}
-        <View style={styles.bannerOverlay} />
-        <View style={styles.bannerContent}>
-          <Badge variant={restaurant?.status === 'approved' ? 'approved' : 'pending'} />
+
+        {/* Avatar */}
+        <View style={styles.avatarWrap}>
+          {restaurant?.banner_url ? (
+            <Image source={{ uri: restaurant.banner_url }} style={styles.avatar} contentFit="cover" />
+          ) : (
+            <View style={styles.avatarFallback}>
+              <Text style={styles.avatarInitials}>{initials(restaurant?.name)}</Text>
+            </View>
+          )}
+          <View style={[styles.avatarStatus, { backgroundColor: restaurant?.is_open ? C.success : C.error }]} />
+        </View>
+
+        <Text style={styles.heroName} numberOfLines={1}>{restaurant?.name || 'Restaurante'}</Text>
+        {restaurant?.category ? (
+          <Text style={styles.heroCategory}>{restaurant.category}</Text>
+        ) : null}
+
+        <View style={styles.heroBadgeRow}>
+          <Badge variant={approved ? 'approved' : 'pending'} />
+          <View style={[styles.heroPill, { backgroundColor: restaurant?.is_open ? 'rgba(34,197,94,0.25)' : 'rgba(239,68,68,0.2)' }]}>
+            <View style={[styles.heroPillDot, { backgroundColor: restaurant?.is_open ? C.success : C.error }]} />
+            <Text style={[styles.heroPillText, { color: restaurant?.is_open ? C.success : C.error }]}>
+              {restaurant?.is_open ? 'Aberto' : 'Fechado'}
+            </Text>
+          </View>
         </View>
       </View>
 
-      {/* Open/Close Toggle */}
+      {/* ── Open/Close Toggle ── */}
       <View style={styles.toggleCard}>
         <View style={styles.toggleLeft}>
           <View style={[styles.toggleIcon, { backgroundColor: restaurant?.is_open ? '#DCFCE7' : '#FEE2E2' }]}>
-            <MaterialIcons
-              name="storefront"
-              size={24}
-              color={restaurant?.is_open ? C.success : C.error}
-            />
+            <MaterialIcons name="storefront" size={22} color={restaurant?.is_open ? C.success : C.error} />
           </View>
           <View>
-            <Text style={styles.toggleTitle}>
-              {restaurant?.is_open ? 'Restaurante Aberto' : 'Restaurante Fechado'}
-            </Text>
-            <Text style={styles.toggleSubtitle}>
-              {restaurant?.is_open ? 'Aceitando pedidos' : 'Não aceitando pedidos'}
-            </Text>
+            <Text style={styles.toggleTitle}>{restaurant?.is_open ? 'Restaurante Aberto' : 'Restaurante Fechado'}</Text>
+            <Text style={styles.toggleSubtitle}>{restaurant?.is_open ? 'Aceitando pedidos agora' : 'Não aceitando pedidos'}</Text>
           </View>
         </View>
         <Switch
@@ -151,35 +181,62 @@ export default function ProfileScreen() {
         />
       </View>
 
-      {/* Info */}
-      <View style={styles.infoCard}>
-        <InfoRow icon="person" label="Responsável" value={profile?.name || '-'} />
-        <View style={styles.divider} />
-        <InfoRow icon="email" label="Email" value={profile?.email || '-'} />
-        {restaurant?.address ? (
-          <>
-            <View style={styles.divider} />
-            <InfoRow icon="location-on" label="Endereço" value={restaurant.address} />
-          </>
-        ) : null}
-        {restaurant?.description ? (
-          <>
-            <View style={styles.divider} />
-            <InfoRow icon="info-outline" label="Sobre" value={restaurant.description} />
-          </>
-        ) : null}
+      {/* ── Info Cards ── */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Informações do restaurante</Text>
+        <View style={styles.infoCard}>
+          <InfoRow icon="restaurant" label="Nome" value={restaurant?.name || '—'} />
+          {restaurant?.category ? (
+            <>
+              <View style={styles.divider} />
+              <InfoRow icon="category" label="Categoria" value={restaurant.category} />
+            </>
+          ) : null}
+          {restaurant?.description ? (
+            <>
+              <View style={styles.divider} />
+              <InfoRow icon="info-outline" label="Descrição" value={restaurant.description} />
+            </>
+          ) : null}
+          {restaurant?.address ? (
+            <>
+              <View style={styles.divider} />
+              <InfoRow icon="location-on" label="Endereço" value={restaurant.address} />
+            </>
+          ) : null}
+          {restaurant?.phone ? (
+            <>
+              <View style={styles.divider} />
+              <InfoRow icon="phone" label="Telefone" value={restaurant.phone} />
+            </>
+          ) : null}
+        </View>
       </View>
 
-      {/* Actions */}
-      <Button label="Editar restaurante" onPress={openEdit} variant="outline" style={styles.actionBtn} />
-      <Button label="Sair da conta" onPress={handleLogout} variant="danger" style={styles.actionBtn} />
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Dados da conta</Text>
+        <View style={styles.infoCard}>
+          <InfoRow icon="person" label="Responsável" value={profile?.name || '—'} />
+          <View style={styles.divider} />
+          <InfoRow icon="email" label="Email" value={profile?.email || '—'} />
+          {profile?.phone ? (
+            <>
+              <View style={styles.divider} />
+              <InfoRow icon="phone" label="Celular" value={profile.phone} />
+            </>
+          ) : null}
+        </View>
+      </View>
 
-      {/* Edit Modal */}
+      {/* ── Actions ── */}
+      <View style={styles.actions}>
+        <Button label="Editar restaurante" onPress={openEdit} variant="outline" />
+        <Button label="Sair da conta" onPress={handleLogout} variant="danger" style={{ marginTop: 8 }} />
+      </View>
+
+      {/* ── Edit Modal ── */}
       <Modal visible={editModalVisible} animationType="slide" presentationStyle="pageSheet">
-        <KeyboardAvoidingView
-          style={styles.modalContainer}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        >
+        <KeyboardAvoidingView style={styles.modalContainer} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Editar Restaurante</Text>
             <Pressable onPress={() => setEditModalVisible(false)}>
@@ -223,18 +280,14 @@ export default function ProfileScreen() {
   );
 }
 
-function InfoRow({
-  icon,
-  label,
-  value,
-}: {
+function InfoRow({ icon, label, value }: {
   icon: React.ComponentProps<typeof MaterialIcons>['name'];
   label: string;
   value: string;
 }) {
   return (
     <View style={styles.infoRow}>
-      <MaterialIcons name={icon} size={18} color={C.textMuted} />
+      <MaterialIcons name={icon} size={17} color={C.primary} />
       <Text style={styles.infoLabel}>{label}</Text>
       <Text style={styles.infoValue} numberOfLines={2}>{value}</Text>
     </View>
@@ -243,80 +296,74 @@ function InfoRow({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: C.bg },
-  content: { paddingBottom: Spacing.xl },
-  bannerContainer: { height: 180, position: 'relative' },
-  banner: { width: '100%', height: '100%' },
-  bannerPlaceholder: {
-    width: '100%',
-    height: '100%',
-    backgroundColor: C.surface,
+
+  // Hero
+  hero: {
     alignItems: 'center',
-    justifyContent: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: C.border,
+    paddingBottom: 28,
+    paddingHorizontal: 24,
+    overflow: 'hidden',
+    minHeight: 260,
   },
-  bannerOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+  heroOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.42)' },
+  avatarWrap: { position: 'relative', marginBottom: 12 },
+  avatar: { width: 88, height: 88, borderRadius: 44, borderWidth: 3, borderColor: '#FFFFFF' },
+  avatarFallback: {
+    width: 88, height: 88, borderRadius: 44,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 3, borderColor: 'rgba(255,255,255,0.6)',
   },
-  bannerContent: {
-    position: 'absolute',
-    top: Spacing.md,
-    left: Spacing.lg,
-    right: Spacing.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  avatarInitials: { fontSize: 30, fontWeight: '800', color: '#FFFFFF' },
+  avatarStatus: {
+    position: 'absolute', bottom: 2, right: 2,
+    width: 20, height: 20, borderRadius: 10,
+    borderWidth: 3, borderColor: '#FFFFFF',
   },
-  restaurantName: { color: '#FFFFFF', fontSize: 26, fontWeight: '800', flex: 1, marginRight: 8, letterSpacing: -0.5 },
+  heroName: { fontSize: 24, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.5, textAlign: 'center' },
+  heroCategory: { fontSize: 13, color: 'rgba(255,255,255,0.75)', marginTop: 3, fontWeight: '500', letterSpacing: 0.5 },
+  heroBadgeRow: { flexDirection: 'row', gap: 10, marginTop: 14, alignItems: 'center' },
+  heroPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 5,
+    borderRadius: 20, paddingHorizontal: 12, paddingVertical: 5,
+  },
+  heroPillDot: { width: 7, height: 7, borderRadius: 4 },
+  heroPillText: { fontSize: 12, fontWeight: '700' },
+
+  // Toggle
   toggleCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: C.bg,
-    marginHorizontal: Spacing.lg,
-    marginTop: Spacing.lg,
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
-    borderWidth: 1,
-    borderColor: C.border,
-    ...Shadow.sm,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    backgroundColor: C.bg, marginHorizontal: Spacing.lg, marginTop: 20,
+    borderRadius: Radius.lg, padding: Spacing.md,
+    borderWidth: 1, borderColor: C.border, ...Shadow.sm,
   },
-  toggleLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, flex: 1 },
-  toggleIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: Radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  toggleTitle: { color: C.text, fontSize: FontSize.md, fontWeight: '700' },
-  toggleSubtitle: { color: C.textSecondary, fontSize: FontSize.xs, marginTop: 2, fontWeight: '500' },
+  toggleLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
+  toggleIcon: { width: 44, height: 44, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
+  toggleTitle: { fontSize: FontSize.md, fontWeight: '700', color: C.text },
+  toggleSubtitle: { fontSize: FontSize.xs, color: C.textSecondary, marginTop: 2 },
+
+  // Sections
+  section: { marginTop: 20, paddingHorizontal: Spacing.lg },
+  sectionTitle: { fontSize: 12, fontWeight: '700', color: C.textMuted, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 8 },
   infoCard: {
-    backgroundColor: C.bg,
-    marginHorizontal: Spacing.lg,
-    marginTop: Spacing.md,
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
-    borderWidth: 1,
-    borderColor: C.border,
-    ...Shadow.sm,
+    backgroundColor: C.bg, borderRadius: Radius.lg,
+    padding: Spacing.md, borderWidth: 1, borderColor: C.border, ...Shadow.sm,
   },
-  infoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm, paddingVertical: 6 },
-  infoLabel: { color: C.textSecondary, fontSize: FontSize.sm, minWidth: 90 },
-  infoValue: { color: C.text, fontSize: FontSize.sm, flex: 1, textAlign: 'right' },
-  divider: { height: 1, backgroundColor: C.border, marginVertical: 2 },
-  actionBtn: { marginHorizontal: Spacing.lg, marginTop: Spacing.sm },
+  infoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 8 },
+  infoLabel: { color: C.textSecondary, fontSize: FontSize.sm, minWidth: 90, fontWeight: '500' },
+  infoValue: { color: C.text, fontSize: FontSize.sm, flex: 1, textAlign: 'right', fontWeight: '500' },
+  divider: { height: 1, backgroundColor: C.border },
+
+  // Actions
+  actions: { paddingHorizontal: Spacing.lg, marginTop: 24, marginBottom: 16 },
+
+  // Modal
   modalContainer: { flex: 1, backgroundColor: C.bg },
   modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: Spacing.lg,
-    borderBottomWidth: 1,
-    borderBottomColor: C.border,
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    padding: Spacing.lg, borderBottomWidth: 1, borderBottomColor: C.border,
   },
-  modalTitle: { color: C.text, fontSize: FontSize.xl, fontWeight: FontWeight.bold },
+  modalTitle: { fontSize: FontSize.xl, fontWeight: FontWeight.bold, color: C.text },
   modalContent: { padding: Spacing.lg },
-  saveBtn: { marginTop: Spacing.sm },
+  saveBtn: { marginBottom: Spacing.xl },
 });

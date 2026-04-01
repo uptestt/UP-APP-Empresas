@@ -139,6 +139,8 @@ export default function RegisterScreen() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         user_id: data.user.id,
+        owner_name: ownerName.trim(),
+        email: email.trim(),
         restaurant_name: restaurantName.trim(),
         description: description.trim(),
         address: address.trim(),

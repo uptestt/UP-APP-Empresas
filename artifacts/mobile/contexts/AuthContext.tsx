@@ -18,6 +18,8 @@ export interface Restaurant {
   name: string;
   description?: string;
   address?: string;
+  phone?: string;
+  category?: string;
   banner_url?: string;
   latitude?: number;
   longitude?: number;
