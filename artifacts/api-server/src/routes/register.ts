@@ -37,7 +37,7 @@ router.post('/register', async (req, res) => {
       name: owner_name?.trim() || '',
       email: email?.trim() || '',
       phone: phone?.trim() || null,
-      role: 'restaurant_owner',
+      role: 'restaurant',
     }, { onConflict: 'id' });
   }
 
