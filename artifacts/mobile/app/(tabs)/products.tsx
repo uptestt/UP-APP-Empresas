@@ -12,7 +12,6 @@ import {
   Alert,
   Switch,
   ActivityIndicator,
-  Clipboard,
   TextInput,
 } from 'react-native';
 import { Image } from 'expo-image';
@@ -453,7 +452,13 @@ export default function ProductsScreen() {
                   </Text>
                   <Pressable
                     style={styles.migrationSql}
-                    onPress={() => { Clipboard.setString(MIGRATION_SQL); Alert.alert('Copiado!', 'SQL copiado para área de transferência'); }}
+                    onPress={() => {
+                      if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+                        navigator.clipboard.writeText(MIGRATION_SQL).then(() => Alert.alert('Copiado!', 'SQL copiado para área de transferência')).catch(() => {});
+                      } else {
+                        Alert.alert('SQL para copiar', MIGRATION_SQL, [{ text: 'OK' }]);
+                      }
+                    }}
                   >
                     <Text style={styles.migrationSqlText}>{MIGRATION_SQL}</Text>
                   </Pressable>
