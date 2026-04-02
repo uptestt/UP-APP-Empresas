@@ -125,9 +125,19 @@ function OrderCard({ order, onAction }: { order: Order; onAction: (id: string, s
       <Pressable style={styles.orderHeader} onPress={() => setExpanded(e => !e)}>
         <View style={{ flex: 1 }}>
           <Text style={styles.orderId}>#{order.id.slice(0, 8).toUpperCase()}</Text>
-          <Text style={styles.orderTime}>
-            {new Date(order.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
-          </Text>
+          <View style={styles.orderMeta}>
+            <Text style={styles.orderTime}>
+              {new Date(order.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+            </Text>
+            {order.driver && (
+              <View style={styles.driverChip}>
+                <MaterialIcons name="delivery-dining" size={11} color={C.success} />
+                <Text style={styles.driverChipText} numberOfLines={1}>
+                  {(order.driver.name || order.driver.email).split(' ')[0]}
+                </Text>
+              </View>
+            )}
+          </View>
         </View>
 
         {order.status === 'preparing' && (
@@ -587,7 +597,15 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   orderId: { color: C.text, fontSize: FontSize.md, fontWeight: '700', letterSpacing: -0.2 },
-  orderTime: { color: C.textMuted, fontSize: FontSize.xs, marginTop: 2, fontWeight: '500' },
+  orderMeta: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 2 },
+  orderTime: { color: C.textMuted, fontSize: FontSize.xs, fontWeight: '500' },
+  driverChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 3,
+    backgroundColor: '#F0FDF4', borderRadius: 10,
+    paddingHorizontal: 6, paddingVertical: 2,
+    borderWidth: 1, borderColor: '#86EFAC',
+  },
+  driverChipText: { fontSize: 10, color: '#15803D', fontWeight: '700', maxWidth: 80 },
   timerBadge: {
     flexDirection: 'row',
     alignItems: 'center',

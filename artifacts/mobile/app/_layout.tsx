@@ -87,7 +87,7 @@ function AppSplash({ visible }: { visible: boolean }) {
   const plateScale   = useRef(new Animated.Value(0)).current;
   const plateOpacity = useRef(new Animated.Value(0)).current;
 
-  const SPLASH_MIN_MS = 6_000;
+  const SPLASH_MIN_MS = 2_500;
   const [show, setShow] = useState(true);
   const [minTimeReady, setMinTimeReady] = useState(false);
   const [animReady, setAnimReady] = useState(false);
@@ -131,9 +131,15 @@ function AppSplash({ visible }: { visible: boolean }) {
 
   useEffect(() => {
     if (!visible && minTimeReady) {
-      Animated.timing(fadeAnim, { toValue: 0, duration: 700, useNativeDriver: true }).start(() => {
+      if (Platform.OS === 'web') {
+        // On web, useNativeDriver animations don't complete reliably — hide directly
+        fadeAnim.setValue(0);
         setShow(false);
-      });
+      } else {
+        Animated.timing(fadeAnim, { toValue: 0, duration: 600, useNativeDriver: true }).start(() => {
+          setShow(false);
+        });
+      }
     }
   }, [visible, minTimeReady]);
 
