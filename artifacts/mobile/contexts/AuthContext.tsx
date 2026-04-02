@@ -99,6 +99,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let realtimeChannel: ReturnType<typeof supabase.channel> | null = null;
+    let loadingTimedOut = false;
+
+    // Safety net: never stay in loading state more than 8 seconds
+    const safetyTimer = setTimeout(() => {
+      loadingTimedOut = true;
+      setLoading(false);
+    }, 8000);
 
     const setupRealtime = (userId: string) => {
       if (realtimeChannel) {
@@ -124,6 +131,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
 
     supabase.auth.getSession().then(({ data: { session } }) => {
+      clearTimeout(safetyTimer);
       setSession(session);
       if (session?.user) {
         loadUserData(session.user.id);
