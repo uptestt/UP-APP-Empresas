@@ -223,6 +223,13 @@ export default function ProductsScreen() {
       Alert.alert('Atenção', 'O nome do opcional é obrigatório.');
       return;
     }
+    if (extraForm.type === 'opcao') {
+      const p = parseFloat(extraForm.priceStr);
+      if (isNaN(p) || p <= 0) {
+        Alert.alert('Preço obrigatório', 'Para opções, informe um preço maior que zero (R$ 0,00 não é permitido).');
+        return;
+      }
+    }
     if (!editingProduct) {
       Alert.alert('Atenção', 'Salve o produto primeiro antes de adicionar opcionais.');
       return;
@@ -270,6 +277,17 @@ export default function ProductsScreen() {
 
   const handleSaveEditExtra = async () => {
     if (!editingExtra) return;
+    if (!editExtraForm.name.trim()) {
+      Alert.alert('Atenção', 'O nome do opcional é obrigatório.');
+      return;
+    }
+    if (editExtraForm.type === 'opcao') {
+      const p = parseFloat(editExtraForm.priceStr);
+      if (isNaN(p) || p <= 0) {
+        Alert.alert('Preço obrigatório', 'Para opções, informe um preço maior que zero.');
+        return;
+      }
+    }
     setSavingExtra(true);
 
     const updates = {
@@ -809,7 +827,7 @@ export default function ProductsScreen() {
                           leftIcon={extraForm.type === 'adicional' ? 'add-circle-outline' : 'list'}
                         />
                         <Input
-                          label={extraForm.type === 'opcao' ? 'Preço (R$) — 0 para grátis' : 'Preço adicional (R$) *'}
+                          label={extraForm.type === 'opcao' ? 'Preço da opção (R$) *' : 'Preço adicional (R$) — opcional'}
                           value={extraForm.priceStr}
                           onChangeText={(v) => setExtraForm((f) => ({ ...f, priceStr: v }))}
                           keyboardType="decimal-pad"
@@ -1138,18 +1156,18 @@ const styles = StyleSheet.create({
   categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   categoryChip: {
     flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: 12, paddingVertical: 8, borderRadius: Radius.full,
-    borderWidth: 1.5, borderColor: C.border, backgroundColor: C.surface,
+    paddingHorizontal: 10, paddingVertical: 5, borderRadius: Radius.full,
+    borderWidth: 1, borderColor: C.border, backgroundColor: C.surface,
   },
   categoryChipSelected: { borderColor: C.primary, backgroundColor: C.primary + '15' },
-  categoryChipText: { fontSize: FontSize.sm, color: C.textSecondary, fontWeight: FontWeight.medium },
+  categoryChipText: { fontSize: 12, color: C.textSecondary, fontWeight: FontWeight.medium },
   categoryChipTextSelected: { color: C.primary, fontWeight: FontWeight.bold },
   categoryChipNew: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
-    paddingHorizontal: 12, paddingVertical: 8, borderRadius: Radius.full,
-    borderWidth: 1.5, borderColor: C.primary + '50', backgroundColor: C.primary + '08',
+    paddingHorizontal: 10, paddingVertical: 5, borderRadius: Radius.full,
+    borderWidth: 1, borderColor: C.primary + '50', backgroundColor: C.primary + '08',
   },
-  categoryChipNewText: { fontSize: FontSize.sm, color: C.primary, fontWeight: FontWeight.semibold },
+  categoryChipNewText: { fontSize: 12, color: C.primary, fontWeight: FontWeight.semibold },
   noGroupsBox: {
     alignItems: 'center', paddingVertical: Spacing.xl, paddingHorizontal: Spacing.md,
     backgroundColor: C.surface, borderRadius: Radius.lg, borderWidth: 1, borderColor: C.border,

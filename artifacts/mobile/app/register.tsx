@@ -116,12 +116,14 @@ export default function RegisterScreen() {
     setError('');
     if (!ownerName.trim()) { setError('Informe seu nome completo.'); return; }
     if (!email.trim()) { setError('Informe o email.'); return; }
+    if (!phone.trim()) { setError('Informe o telefone do responsável.'); return; }
     if (!password || password.length < 6) { setError('A senha deve ter no mínimo 6 caracteres.'); return; }
     if (!restaurantName.trim()) { setError('Informe o nome do restaurante.'); return; }
     if (!description.trim()) { setError('Informe uma descrição do restaurante.'); return; }
     if (!category) { setError('Selecione a categoria do restaurante.'); return; }
     if (!cep || cep.replace(/\D/g, '').length < 8) { setError('Informe o CEP completo.'); return; }
     if (!address.trim()) { setError('Endereço não carregado. Verifique o CEP.'); return; }
+    if (!numero.trim()) { setError('Informe o número do endereço.'); return; }
 
     setLoading(true);
 
@@ -230,7 +232,7 @@ export default function RegisterScreen() {
             leftIcon="email"
           />
           <Input
-            label="Telefone"
+            label="Telefone *"
             value={phone}
             onChangeText={setPhone}
             keyboardType="phone-pad"

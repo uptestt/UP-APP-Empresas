@@ -81,17 +81,17 @@ function Field({
 }
 
 const fStyles = StyleSheet.create({
-  wrap: { marginBottom: 16 },
-  label: { fontSize: 12, fontWeight: '600', color: C.textSub, marginBottom: 7, letterSpacing: 0.4, textTransform: 'uppercase' },
+  wrap: { marginBottom: 14 },
+  label: { fontSize: 11, fontWeight: '600', color: C.textSub, marginBottom: 6, letterSpacing: 0.4, textTransform: 'uppercase' },
   row: {
     flexDirection: 'row', alignItems: 'center',
-    backgroundColor: C.surface, borderRadius: 14,
+    backgroundColor: C.surface, borderRadius: 18,
     borderWidth: 1.5, borderColor: C.border,
-    paddingHorizontal: 14, minHeight: 54,
+    paddingHorizontal: 13, minHeight: 46,
   },
   rowFocused: { borderColor: C.primary, backgroundColor: '#FFF8F5' },
-  icon: { marginRight: 10 },
-  input: { flex: 1, fontSize: 15, color: C.text, paddingVertical: 10 },
+  icon: { marginRight: 9 },
+  input: { flex: 1, fontSize: 14, color: C.text, paddingVertical: 8 },
 });
 
 export default function LoginScreen() {
@@ -252,24 +252,24 @@ const styles = StyleSheet.create({
   card: {
     flex: 1,
     backgroundColor: C.bg,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
     marginTop: -4,
   },
   cardContent: {
     paddingHorizontal: 24,
-    paddingTop: 32,
+    paddingTop: 24,
   },
   title: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '800',
     color: C.text,
-    marginBottom: 4,
+    marginBottom: 2,
   },
   subtitle: {
-    fontSize: 14,
+    fontSize: 13,
     color: C.textSub,
-    marginBottom: 24,
+    marginBottom: 18,
   },
 
   errorBox: {
@@ -287,8 +287,8 @@ const styles = StyleSheet.create({
 
   loginBtn: {
     backgroundColor: C.primary,
-    borderRadius: 16,
-    height: 56,
+    borderRadius: 18,
+    height: 50,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -308,7 +308,7 @@ const styles = StyleSheet.create({
   divider: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 24,
+    marginVertical: 18,
     gap: 10,
   },
   dividerLine: { flex: 1, height: 1, backgroundColor: C.border },
@@ -319,10 +319,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    borderRadius: 16,
-    borderWidth: 2,
+    borderRadius: 18,
+    borderWidth: 1.5,
     borderColor: C.primary + '40',
-    height: 52,
+    height: 46,
     backgroundColor: '#FFF8F5',
   },
   registerBtnText: {

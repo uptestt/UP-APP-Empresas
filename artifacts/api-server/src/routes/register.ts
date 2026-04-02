@@ -59,24 +59,7 @@ router.post('/register', async (req, res) => {
   });
 
   if (restErr) {
-    // Colunas phone/owner_name ainda não existem — salva sem elas
-    if (restErr.message?.includes('phone') || restErr.message?.includes('owner_name')) {
-      const { error: retryErr } = await supabaseAdmin.from('restaurants').insert({
-        user_id,
-        name: restaurant_name.trim(),
-        description: description.trim(),
-        address: address.trim(),
-        cep: cep?.replace(/\D/g, '') || null,
-        category: category.trim(),
-        status: 'pending',
-        is_open: false,
-      });
-      if (retryErr) {
-        return res.status(500).json({ error: 'Erro ao salvar restaurante: ' + retryErr.message });
-      }
-    } else {
-      return res.status(500).json({ error: 'Erro ao salvar restaurante: ' + restErr.message });
-    }
+    return res.status(500).json({ error: 'Erro ao salvar restaurante: ' + restErr.message });
   }
 
   return res.status(201).json({ success: true });
