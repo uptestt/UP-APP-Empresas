@@ -193,16 +193,35 @@ function OrderCard({ order, onAction }: { order: Order; onAction: (id: string, s
       {/* Entregador confirmado */}
       {expanded && order.driver && (
         <View style={styles.driverBanner}>
-          <View style={styles.driverIconWrap}>
-            <MaterialIcons name="delivery-dining" size={18} color="#FFFFFF" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.driverLabel}>Entregador confirmado</Text>
-            <Text style={styles.driverName}>
-              {order.driver.name || order.driver.email}
+          {/* Avatar com inicial */}
+          <View style={styles.driverAvatar}>
+            <Text style={styles.driverAvatarText}>
+              {(order.driver.name || order.driver.email).charAt(0).toUpperCase()}
             </Text>
           </View>
-          <MaterialIcons name="check-circle" size={18} color={C.success} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.driverLabel}>Entregador a caminho</Text>
+            <Text style={styles.driverName} numberOfLines={1}>
+              {order.driver.name || order.driver.email}
+            </Text>
+            {order.driver.phone ? (
+              <Text style={styles.driverPhone}>{order.driver.phone}</Text>
+            ) : null}
+          </View>
+          {order.driver.phone ? (
+            <Pressable
+              style={styles.driverCallBtn}
+              onPress={() => {
+                const phone = order.driver!.phone!.replace(/\D/g, '');
+                Linking.openURL(`tel:${phone}`);
+              }}
+              hitSlop={8}
+            >
+              <MaterialIcons name="phone" size={16} color="#FFFFFF" />
+            </Pressable>
+          ) : (
+            <MaterialIcons name="check-circle" size={18} color={C.success} />
+          )}
         </View>
       )}
 
@@ -686,6 +705,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  driverAvatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#15803D',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  driverAvatarText: {
+    color: '#FFFFFF',
+    fontSize: 17,
+    fontWeight: '800',
+  },
   driverLabel: {
     color: '#166534',
     fontSize: FontSize.xs,
@@ -698,6 +730,19 @@ const styles = StyleSheet.create({
     fontSize: FontSize.md,
     fontWeight: FontWeight.bold,
     marginTop: 1,
+  },
+  driverPhone: {
+    color: '#4ADE80',
+    fontSize: 11,
+    marginTop: 1,
+  },
+  driverCallBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: C.success,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   readyBadge: {
     flexDirection: 'row',

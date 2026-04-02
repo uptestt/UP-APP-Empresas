@@ -12,6 +12,8 @@ import {
   Platform,
   FlatList,
   ActivityIndicator,
+  TextInput,
+  Linking,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -45,7 +47,8 @@ const C = {
 const CATEGORIES = [
   'Brasileira', 'Italiana', 'Japonesa', 'Mexicana', 'Americana',
   'Árabe', 'Frutos do Mar', 'Pizzaria', 'Hamburguer', 'Padaria',
-  'Saudável', 'Vegana', 'Café', 'Doceria', 'Outros',
+  'Saudável', 'Vegana', 'Café', 'Doceria', 'Bar & Petiscos', 'Sorveteria',
+  'Marmita', 'Fast Food', 'Outros',
 ];
 
 export default function ProfileScreen() {
@@ -54,6 +57,8 @@ export default function ProfileScreen() {
 
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [catPickerVisible, setCatPickerVisible] = useState(false);
+  const [customCatMode, setCustomCatMode] = useState(false);
+  const [customCatText, setCustomCatText] = useState('');
   const [form, setForm] = useState({
     name: '',
     description: '',
@@ -427,34 +432,89 @@ export default function ProfileScreen() {
       </Modal>
 
       {/* ── Category Picker Modal ── */}
-      <Modal visible={catPickerVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setCatPickerVisible(false)}>
+      <Modal
+        visible={catPickerVisible}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => { setCatPickerVisible(false); setCustomCatMode(false); }}
+      >
         <View style={styles.catModalContainer}>
           <View style={styles.catModalHeader}>
-            <Text style={styles.catModalTitle}>Categoria do restaurante</Text>
-            <Pressable onPress={() => setCatPickerVisible(false)} style={styles.modalClose}>
+            <Text style={styles.catModalTitle}>
+              {customCatMode ? 'Nova categoria' : 'Categoria do restaurante'}
+            </Text>
+            <Pressable onPress={() => { setCatPickerVisible(false); setCustomCatMode(false); }} style={styles.modalClose}>
               <MaterialIcons name="close" size={22} color={C.text} />
             </Pressable>
           </View>
-          <FlatList
-            data={CATEGORIES}
-            keyExtractor={(item) => item}
-            contentContainerStyle={{ padding: 16 }}
-            renderItem={({ item }) => {
-              const selected = form.category === item;
-              return (
+
+          {customCatMode ? (
+            <View style={styles.customCatWrap}>
+              <Text style={styles.customCatLabel}>Digite a categoria do seu negócio</Text>
+              <TextInput
+                style={styles.customCatInput}
+                value={customCatText}
+                onChangeText={setCustomCatText}
+                placeholder="Ex: Tapiocaria, Açaí, Sushi..."
+                placeholderTextColor={C.textMuted}
+                autoFocus
+                maxLength={40}
+                autoCapitalize="words"
+              />
+              <Text style={styles.customCatHint}>{customCatText.length}/40</Text>
+              <View style={styles.customCatActions}>
+                <Pressable style={styles.customCatBack} onPress={() => setCustomCatMode(false)}>
+                  <MaterialIcons name="arrow-back" size={16} color={C.textSecondary} />
+                  <Text style={styles.customCatBackText}>Voltar</Text>
+                </Pressable>
                 <Pressable
-                  style={[styles.catOption, selected && styles.catOptionSelected]}
+                  style={[styles.customCatConfirm, !customCatText.trim() && { opacity: 0.4 }]}
                   onPress={() => {
-                    setForm({ ...form, category: item });
+                    if (!customCatText.trim()) return;
+                    setForm({ ...form, category: customCatText.trim() });
+                    setCustomCatMode(false);
                     setCatPickerVisible(false);
                   }}
                 >
-                  <Text style={[styles.catOptionText, selected && styles.catOptionTextSelected]}>{item}</Text>
-                  {selected ? <MaterialIcons name="check" size={20} color={C.primary} /> : null}
+                  <MaterialIcons name="check" size={16} color="#FFF" />
+                  <Text style={styles.customCatConfirmText}>Confirmar</Text>
                 </Pressable>
-              );
-            }}
-          />
+              </View>
+            </View>
+          ) : (
+            <FlatList
+              data={CATEGORIES}
+              keyExtractor={(item) => item}
+              contentContainerStyle={{ padding: 16 }}
+              renderItem={({ item }) => {
+                const selected = form.category === item;
+                return (
+                  <Pressable
+                    style={[styles.catOption, selected && styles.catOptionSelected]}
+                    onPress={() => {
+                      setForm({ ...form, category: item });
+                      setCatPickerVisible(false);
+                    }}
+                  >
+                    <Text style={[styles.catOptionText, selected && styles.catOptionTextSelected]}>{item}</Text>
+                    {selected ? <MaterialIcons name="check" size={20} color={C.primary} /> : null}
+                  </Pressable>
+                );
+              }}
+              ListFooterComponent={
+                <Pressable
+                  style={styles.catOptionCustom}
+                  onPress={() => {
+                    setCustomCatText(CATEGORIES.includes(form.category) ? '' : form.category);
+                    setCustomCatMode(true);
+                  }}
+                >
+                  <MaterialIcons name="edit" size={18} color={C.primary} />
+                  <Text style={styles.catOptionCustomText}>Digitar outra categoria…</Text>
+                </Pressable>
+              }
+            />
+          )}
         </View>
       </Modal>
     </ScrollView>
@@ -592,6 +652,35 @@ const styles = StyleSheet.create({
   catOptionSelected: { borderColor: C.primary, backgroundColor: C.primary + '10' },
   catOptionText: { fontSize: FontSize.md, color: C.text, fontWeight: '500' },
   catOptionTextSelected: { color: C.primary, fontWeight: '700' },
+  catOptionCustom: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    paddingVertical: 16, paddingHorizontal: 14,
+    borderRadius: Radius.md, marginBottom: 6,
+    backgroundColor: '#FFF8F5', borderWidth: 1.5, borderColor: C.primary + '40',
+  },
+  catOptionCustomText: { color: C.primary, fontSize: FontSize.md, fontWeight: '600' },
+
+  // Custom category input
+  customCatWrap: { padding: Spacing.lg, gap: 10 },
+  customCatLabel: { color: C.textSecondary, fontSize: FontSize.sm, fontWeight: '500' },
+  customCatInput: {
+    borderWidth: 1.5, borderColor: C.primary + '60', borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md, paddingVertical: 14,
+    fontSize: FontSize.md, color: C.text, backgroundColor: C.surface,
+  },
+  customCatHint: { color: C.textMuted, fontSize: 11, textAlign: 'right', marginTop: -4 },
+  customCatActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
+  customCatBack: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    paddingVertical: 14, borderRadius: Radius.md,
+    backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
+  },
+  customCatBackText: { color: C.textSecondary, fontSize: FontSize.md, fontWeight: '600' },
+  customCatConfirm: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    paddingVertical: 14, borderRadius: Radius.md, backgroundColor: C.primary,
+  },
+  customCatConfirmText: { color: '#FFFFFF', fontSize: FontSize.md, fontWeight: '700' },
 
   // CEP
   cepRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
