@@ -29,7 +29,7 @@ export interface Restaurant {
 
 export function isRestaurantApproved(restaurant: Restaurant | null): boolean {
   if (!restaurant) return false;
-  return restaurant.status === 'approved';
+  return ['approved', 'active', 'ativo'].includes(restaurant.status);
 }
 
 interface RefreshResult {
@@ -135,12 +135,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      if (session?.user) {
+    } = supabase.auth.onAuthStateChange((event, newSession) => {
+      // TOKEN_REFRESHED only updates the JWT — no user change, no reload needed
+      if (event === 'TOKEN_REFRESHED') {
+        setSession(newSession);
+        return;
+      }
+      setSession(newSession);
+      if (newSession?.user) {
         setLoading(true);
-        loadUserData(session.user.id);
-        setupRealtime(session.user.id);
+        loadUserData(newSession.user.id);
+        setupRealtime(newSession.user.id);
       } else {
         setProfile(null);
         setRestaurant(null);

@@ -340,19 +340,19 @@ export default function ProductsScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      {/* Header */}
+      {/* Header — orange branding */}
       <View style={styles.header}>
         <View style={styles.headerCenter}>
           <Text style={styles.title}>Cardápio</Text>
-          <Text style={styles.subtitle}>{products.length} {products.length === 1 ? 'item' : 'itens'}</Text>
+          <Text style={styles.subtitle}>{products.length} {products.length === 1 ? 'item' : 'itens'} cadastrados</Text>
         </View>
         <Pressable onPress={() => setSectionsModalVisible(true)} style={styles.sectionsBtn}>
-          <MaterialIcons name="category" size={18} color={C.primary} />
+          <MaterialIcons name="category" size={16} color="rgba(255,255,255,0.9)" />
           <Text style={styles.sectionsBtnText}>Grupos</Text>
         </Pressable>
         <Pressable onPress={openAdd} style={styles.addBtn}>
-          <MaterialIcons name="add" size={18} color="#FFFFFF" />
-          <Text style={styles.addBtnText}>Adicionar</Text>
+          <MaterialIcons name="add" size={18} color={C.primary} />
+          <Text style={styles.addBtnText}>Produto</Text>
         </Pressable>
       </View>
 
@@ -1057,21 +1057,20 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: C.border,
-    gap: 12,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 14,
+    backgroundColor: C.primary,
+    gap: 10,
   },
   headerCenter: { flex: 1 },
-  title: { color: C.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
-  subtitle: { color: C.textSecondary, fontSize: FontSize.sm, marginTop: 2, fontWeight: '500' },
+  title: { color: '#FFFFFF', fontSize: 22, fontWeight: '800', letterSpacing: -0.5 },
+  subtitle: { color: 'rgba(255,255,255,0.75)', fontSize: 12, marginTop: 1, fontWeight: '500' },
   addBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
-    backgroundColor: C.primary, borderRadius: Radius.full,
-    paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, ...Shadow.lg,
+    backgroundColor: '#FFFFFF', borderRadius: Radius.full,
+    paddingHorizontal: Spacing.md, paddingVertical: 7,
   },
-  addBtnText: { color: '#FFFFFF', fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
+  addBtnText: { color: C.primary, fontSize: FontSize.sm, fontWeight: FontWeight.bold },
   list: { padding: Spacing.md, paddingBottom: Spacing.xl },
   listEmpty: { flexGrow: 1 },
   productCard: {
@@ -1344,14 +1343,14 @@ const styles = StyleSheet.create({
     color: C.textSecondary, fontSize: FontSize.md, fontWeight: '600',
   },
 
-  // ── Sections button in header ──
+  // ── Sections button in header (on orange bg) ──
   sectionsBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
-    backgroundColor: C.primary + '15', borderRadius: Radius.full,
-    paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm,
-    borderWidth: 1.5, borderColor: C.primary + '40',
+    backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: Radius.full,
+    paddingHorizontal: Spacing.md, paddingVertical: 7,
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)',
   },
-  sectionsBtnText: { color: C.primary, fontSize: FontSize.sm, fontWeight: '700' },
+  sectionsBtnText: { color: '#FFFFFF', fontSize: FontSize.sm, fontWeight: '700' },
 
   // ── Category label row ──
   categoryLabelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },

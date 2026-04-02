@@ -168,34 +168,39 @@ export default function ReportsScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
+      {/* Orange hero header */}
       <View style={styles.header}>
-        <Text style={[styles.headerTitle, { flex: 1 }]}>Financeiro</Text>
-        <Pressable onPress={load} style={styles.refreshBtn} hitSlop={8}>
-          <MaterialIcons name="refresh" size={22} color={C.primary} />
-        </Pressable>
-      </View>
-
-      {/* Period tabs */}
-      <View style={styles.periodRow}>
-        {PERIOD_TABS.map((tab) => (
-          <Pressable
-            key={tab.key}
-            style={[styles.periodTab, period === tab.key && styles.periodTabActive]}
-            onPress={() => setPeriod(tab.key)}
-          >
-            <Text style={[styles.periodTabText, period === tab.key && styles.periodTabTextActive]}>
-              {tab.label}
-            </Text>
+        <View style={styles.headerTop}>
+          <Text style={styles.headerTitle}>Financeiro</Text>
+          <Pressable onPress={load} style={styles.refreshBtn} hitSlop={8}>
+            <MaterialIcons name="refresh" size={20} color="rgba(255,255,255,0.9)" />
           </Pressable>
-        ))}
-      </View>
+        </View>
 
-      {/* Valor Líquido */}
-      <View style={styles.netCard}>
-        <MaterialIcons name="account-balance-wallet" size={22} color="rgba(255,255,255,0.85)" />
-        <Text style={styles.netLabel}>Valor Líquido</Text>
-        <Text style={styles.netValue}>R$ {netRevenue.toFixed(2)}</Text>
-        <Text style={styles.netSub}>{confirmedOrders.length} pedido{confirmedOrders.length !== 1 ? 's' : ''} confirmado{confirmedOrders.length !== 1 ? 's' : ''}</Text>
+        {/* Net revenue inside orange block */}
+        <View style={styles.netCard}>
+          <View style={styles.netCardLeft}>
+            <MaterialIcons name="account-balance-wallet" size={18} color="rgba(255,255,255,0.8)" />
+            <Text style={styles.netLabel}>Valor Líquido</Text>
+          </View>
+          <Text style={styles.netValue}>R$ {netRevenue.toFixed(2)}</Text>
+          <Text style={styles.netSub}>{confirmedOrders.length} pedido{confirmedOrders.length !== 1 ? 's' : ''} confirmado{confirmedOrders.length !== 1 ? 's' : ''}</Text>
+        </View>
+
+        {/* Period tabs inside orange block */}
+        <View style={styles.periodRow}>
+          {PERIOD_TABS.map((tab) => (
+            <Pressable
+              key={tab.key}
+              style={[styles.periodTab, period === tab.key && styles.periodTabActive]}
+              onPress={() => setPeriod(tab.key)}
+            >
+              <Text style={[styles.periodTabText, period === tab.key && styles.periodTabTextActive]}>
+                {tab.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
       </View>
 
       {/* Mini stats */}
@@ -418,62 +423,45 @@ export default function ReportsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: C.bg },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: C.border,
-    gap: 12,
-  },
-  headerTitle: { color: C.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
-  refreshBtn: {
-    width: 36, height: 36, borderRadius: 18,
-    backgroundColor: C.primary + '15',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  periodRow: {
-    flexDirection: 'row',
+    backgroundColor: C.primary,
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    gap: Spacing.xs,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.sm,
+    gap: 10,
   },
-  periodTab: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: Radius.full,
+  headerTop: {
+    flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: C.surface,
-    borderWidth: 1,
-    borderColor: C.border,
+    justifyContent: 'space-between',
   },
-  periodTabActive: {
-    backgroundColor: C.primary,
-    borderColor: C.primary,
+  headerTitle: { color: '#FFFFFF', fontSize: 24, fontWeight: '800', letterSpacing: -0.5 },
+  refreshBtn: {
+    width: 34, height: 34, borderRadius: 17,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)',
   },
-  periodTabText: { color: C.textSecondary, fontSize: FontSize.sm, fontWeight: '600', letterSpacing: 0.2 },
-  periodTabTextActive: { color: '#FFFFFF' },
   netCard: {
-    backgroundColor: C.primary,
-    marginHorizontal: Spacing.md,
-    marginBottom: Spacing.sm,
+    backgroundColor: 'rgba(0,0,0,0.15)',
     borderRadius: Radius.lg,
-    padding: Spacing.lg,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 12,
+    gap: 2,
     alignItems: 'center',
-    gap: 4,
-    ...Shadow.sm,
+  },
+  netCardLeft: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
   },
   netLabel: {
     color: 'rgba(255,255,255,0.85)',
     fontSize: 11,
     fontWeight: '600',
-    marginTop: 4,
     letterSpacing: 1,
     textTransform: 'uppercase',
   },
   netValue: {
     color: '#FFFFFF',
-    fontSize: 42,
+    fontSize: 38,
     fontWeight: '800',
     letterSpacing: -1,
   },
@@ -482,6 +470,26 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     fontWeight: '500',
   },
+  periodRow: {
+    flexDirection: 'row',
+    gap: Spacing.xs,
+    paddingBottom: 4,
+  },
+  periodTab: {
+    flex: 1,
+    paddingVertical: 6,
+    borderRadius: Radius.full,
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.25)',
+  },
+  periodTabActive: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#FFFFFF',
+  },
+  periodTabText: { color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '600' },
+  periodTabTextActive: { color: C.primary, fontWeight: '700' },
   miniStatsRow: {
     flexDirection: 'row',
     marginHorizontal: Spacing.md,
