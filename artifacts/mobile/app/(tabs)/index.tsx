@@ -324,8 +324,11 @@ export default function OrdersScreen() {
     setNewOrderCallback((newOrder) => {
       playNotificationSound();
       if (Platform.OS !== 'web') Vibration.vibrate([0, 300, 100, 300]);
-      showNewOrderNotification(newOrder.id, newOrder.total);
-      orderToastRef.current?.show(newOrder.id, newOrder.total);
+      const items = newOrder.order_items ?? [];
+      const itemCount = items.reduce((acc, it) => acc + (it.quantity ?? 1), 0);
+      const firstItemName = items[0]?.products?.name;
+      showNewOrderNotification(newOrder.id, itemCount, firstItemName);
+      orderToastRef.current?.show(newOrder.id, itemCount, firstItemName);
     });
   }, [playNotificationSound]);
 

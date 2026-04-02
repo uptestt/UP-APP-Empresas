@@ -35,28 +35,50 @@ async function sendExpoPush(tokens: string[], title: string, body: string, data?
   }
 }
 
-export async function sendNewOrderNotification(restaurantId: string, orderNumber?: number) {
+interface NewOrderPayload {
+  id?: string;
+  restaurant_id?: string;
+  order_number?: number;
+  order_items?: Array<{ quantity?: number; products?: { name?: string } }>;
+}
+
+export async function sendNewOrderNotification(restaurantId: string, order: NewOrderPayload) {
+  // Look up the restaurant owner using user_id (not owner_id)
   const { data: restaurant } = await supabase
     .from("restaurants")
-    .select("owner_id")
+    .select("user_id")
     .eq("id", restaurantId)
     .single();
 
-  if (!restaurant?.owner_id) return;
+  if (!restaurant?.user_id) {
+    logger.warn({ restaurantId }, "No user_id found for restaurant — skipping push");
+    return;
+  }
 
   const { data: ownerTokens } = await supabase
     .from("push_tokens")
     .select("token")
-    .eq("user_id", restaurant.owner_id);
+    .eq("user_id", restaurant.user_id);
 
   const tokenList = (ownerTokens || []).map((t: { token: string }) => t.token).filter(Boolean);
   if (!tokenList.length) return;
 
+  // Build detail line — no monetary value
+  const items = order.order_items ?? [];
+  const itemCount = items.reduce((acc, it) => acc + (it.quantity ?? 1), 0);
+  const firstItem = items[0]?.products?.name;
+  const detailLine = firstItem
+    ? `${firstItem}${itemCount > 1 ? ` + ${itemCount - 1} item${itemCount - 1 !== 1 ? "s" : ""}` : ""}`
+    : `${itemCount > 0 ? `${itemCount} item${itemCount !== 1 ? "s" : ""}` : "Novo pedido recebido"}`;
+
+  const orderCode = order.id ? order.id.slice(0, 8).toUpperCase() : "";
+  const orderLabel = order.order_number ? `#${order.order_number}` : orderCode ? `#${orderCode}` : "";
+
   await sendExpoPush(
     tokenList,
-    "🍽️ Novo Pedido!",
-    orderNumber ? `Pedido #${orderNumber} chegou. Toque para ver.` : "Você recebeu um novo pedido!",
-    { restaurantId, type: "new_order" }
+    `Novo Pedido${orderLabel ? ` ${orderLabel}` : ""}`,
+    detailLine,
+    { restaurantId, type: "new_order", orderId: order.id }
   );
 }
 
@@ -67,10 +89,18 @@ export function startOrderNotificationListener() {
       "postgres_changes",
       { event: "INSERT", schema: "public", table: "orders" },
       async (payload) => {
-        const order = payload.new as { restaurant_id?: string; id?: string; order_number?: number };
+        const order = payload.new as NewOrderPayload;
         if (!order.restaurant_id) return;
         logger.info({ orderId: order.id }, "New order detected, sending push");
-        await sendNewOrderNotification(order.restaurant_id, order.order_number);
+
+        // Fetch full order with items for rich notification
+        const { data: fullOrder } = await supabase
+          .from("orders")
+          .select("id, order_number, restaurant_id, order_items(quantity, products(name))")
+          .eq("id", order.id)
+          .single();
+
+        await sendNewOrderNotification(order.restaurant_id, fullOrder ?? order);
       }
     )
     .subscribe((status) => {

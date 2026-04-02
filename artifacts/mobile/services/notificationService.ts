@@ -44,21 +44,31 @@ export async function requestNotificationPermission(): Promise<boolean> {
   return status === 'granted';
 }
 
-// ── Show in-app notification when order arrives ───────
-export async function showNewOrderNotification(orderId: string, total: number) {
+// ── Show notification when order arrives ──────────────
+// No monetary value shown — only order number and item details
+export async function showNewOrderNotification(
+  orderId: string,
+  itemCount: number,
+  firstItemName?: string,
+) {
+  const orderCode = orderId.slice(0, 8).toUpperCase();
+  const detailLine = firstItemName
+    ? `${firstItemName}${itemCount > 1 ? ` + ${itemCount - 1} item${itemCount - 1 !== 1 ? 's' : ''}` : ''}`
+    : `${itemCount} item${itemCount !== 1 ? 's' : ''}`;
+
   if (Platform.OS === 'web') {
     playWebBeep();
     if (!('Notification' in window)) return;
     if (Notification.permission !== 'granted') return;
-    const notification = new Notification('🍽️ Novo Pedido!', {
-      body: `Pedido #${orderId.slice(0, 8).toUpperCase()} — R$ ${Number(total).toFixed(2)}`,
+    const notification = new Notification('Novo Pedido — UP Empresas', {
+      body: `Pedido #${orderCode}\n${detailLine}`,
       icon: '/assets/images/icon.png',
       badge: '/assets/images/icon.png',
       tag: `order-${orderId}`,
       requireInteraction: true,
     });
     notification.onclick = () => { window.focus(); notification.close(); };
-    setTimeout(() => notification.close(), 10000);
+    setTimeout(() => notification.close(), 12000);
     return;
   }
 
