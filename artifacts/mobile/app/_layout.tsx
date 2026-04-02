@@ -172,10 +172,8 @@ function AppSplash({ visible }: { visible: boolean }) {
         />
       </Animated.View>
 
-      {/* Brand text + dots */}
+      {/* Dots de carregamento */}
       <Animated.View style={[styles.textBlock, { opacity: textOpacity }]}>
-        <Text style={styles.splashTitle}>UP Empresas</Text>
-        <Text style={styles.splashSubtitle}>Painel do Restaurante</Text>
         <DotsLoader dotsAnim={dotsAnim} />
       </Animated.View>
     </Animated.View>

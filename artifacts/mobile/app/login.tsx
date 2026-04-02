@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,260 +9,325 @@ import {
   Pressable,
   TextInput,
   Image,
+  Dimensions,
+  Animated,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Button } from '../components/ui/Button';
 import { signIn } from '../services/authService';
-import { Spacing, FontSize, FontWeight, Radius } from '../constants/theme';
 import { MaterialIcons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-const L = {
-  bg: '#FFFFFF',
-  surface: '#F5F5F5',
-  border: '#E8E8E8',
-  text: '#1A1A1A',
-  textSecondary: '#666666',
-  textMuted: '#AAAAAA',
+const { height } = Dimensions.get('window');
+
+const C = {
   primary: '#E8581A',
-  error: '#EF4444',
+  primaryDark: '#C4410A',
+  primaryDeep: '#7A2308',
+  bg: '#FFFFFF',
+  surface: '#F7F7F7',
+  border: '#EBEBEB',
+  text: '#111111',
+  textSub: '#555555',
+  textMuted: '#AAAAAA',
+  error: '#DC2626',
   errorBg: '#FEF2F2',
-  errorBorder: '#FECACA',
 };
 
-function PasswordField({
+function Field({
+  label,
+  icon,
   value,
   onChangeText,
+  placeholder,
+  keyboard,
+  secure,
 }: {
+  label: string;
+  icon: string;
   value: string;
   onChangeText: (v: string) => void;
+  placeholder: string;
+  keyboard?: any;
+  secure?: boolean;
 }) {
-  const [show, setShow] = useState(false);
+  const [showPass, setShowPass] = useState(false);
+  const [focused, setFocused] = useState(false);
+
   return (
-    <View style={[styles.inputField, value.length > 0 && styles.inputActive, styles.rowField]}>
-      <TextInput
-        style={[styles.textInput, { flex: 1 }]}
-        value={value}
-        onChangeText={onChangeText}
-        secureTextEntry={!show}
-        placeholder="Sua senha"
-        placeholderTextColor={L.textMuted}
-        autoCapitalize="none"
-      />
-      <Pressable onPress={() => setShow(!show)} style={styles.eyeBtn} hitSlop={8}>
-        <MaterialIcons name={show ? 'visibility' : 'visibility-off'} size={20} color={L.textMuted} />
-      </Pressable>
+    <View style={fStyles.wrap}>
+      <Text style={fStyles.label}>{label}</Text>
+      <View style={[fStyles.row, focused && fStyles.rowFocused]}>
+        <MaterialIcons name={icon as any} size={18} color={focused ? C.primary : C.textMuted} style={fStyles.icon} />
+        <TextInput
+          style={fStyles.input}
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder}
+          placeholderTextColor={C.textMuted}
+          keyboardType={keyboard}
+          autoCapitalize="none"
+          secureTextEntry={secure && !showPass}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+        />
+        {secure && (
+          <Pressable onPress={() => setShowPass(s => !s)} hitSlop={10}>
+            <MaterialIcons name={showPass ? 'visibility' : 'visibility-off'} size={18} color={C.textMuted} />
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 }
 
+const fStyles = StyleSheet.create({
+  wrap: { marginBottom: 16 },
+  label: { fontSize: 12, fontWeight: '600', color: C.textSub, marginBottom: 7, letterSpacing: 0.4, textTransform: 'uppercase' },
+  row: {
+    flexDirection: 'row', alignItems: 'center',
+    backgroundColor: C.surface, borderRadius: 14,
+    borderWidth: 1.5, borderColor: C.border,
+    paddingHorizontal: 14, minHeight: 54,
+  },
+  rowFocused: { borderColor: C.primary, backgroundColor: '#FFF8F5' },
+  icon: { marginRight: 10 },
+  input: { flex: 1, fontSize: 15, color: C.text, paddingVertical: 10 },
+});
+
 export default function LoginScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const btnScale = useRef(new Animated.Value(1)).current;
+
+  const pressIn  = () => Animated.spring(btnScale, { toValue: 0.96, useNativeDriver: true, speed: 50 }).start();
+  const pressOut = () => Animated.spring(btnScale, { toValue: 1,    useNativeDriver: true, speed: 50 }).start();
 
   const handleLogin = async () => {
     if (!email.trim() || !password.trim()) {
-      setError('Preencha todos os campos');
+      setError('Preencha e-mail e senha');
       return;
     }
     setLoading(true);
     setError('');
-    let result;
     try {
-      result = await signIn(email.trim(), password);
+      const { error: err } = await signIn(email.trim(), password);
+      setLoading(false);
+      if (err) {
+        const m = err.message || '';
+        if (m.includes('Email not confirmed')) setError('E-mail ainda não confirmado.');
+        else if (m.includes('Invalid login') || m.includes('invalid_credentials')) setError('E-mail ou senha incorretos.');
+        else if (m.includes('User not found')) setError('Usuário não encontrado.');
+        else setError('Erro ao entrar: ' + m);
+      }
     } catch (e: any) {
       setLoading(false);
       setError('Erro inesperado: ' + (e?.message || String(e)));
-      console.error('[Login] Exceção:', e);
-      return;
-    }
-    const { error: err } = result;
-    console.log('[Login] resultado:', err ? 'ERRO: ' + err.message : 'OK');
-    setLoading(false);
-    if (err) {
-      const msg = err.message || '';
-      if (msg.includes('Email not confirmed')) {
-        setError('Email ainda não confirmado. Verifique sua caixa de entrada.');
-      } else if (msg.includes('Invalid login credentials') || msg.includes('invalid_credentials')) {
-        setError('Email ou senha incorretos. Verifique seus dados.');
-      } else if (msg.includes('User not found') || msg.includes('user_not_found')) {
-        setError('Usuário não encontrado. Cadastre seu restaurante primeiro.');
-      } else {
-        setError('Erro ao entrar: ' + msg);
-      }
     }
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.header}>
-          <View style={styles.logoWrapper}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <View style={{ flex: 1, backgroundColor: C.primary }}>
+
+        {/* ── TOPO LARANJA ── */}
+        <View style={[styles.topSection, { paddingTop: insets.top + 24 }]}>
+          <View style={styles.logoRing}>
             <Image
               source={require('../assets/images/icon.png')}
               style={styles.logo}
               resizeMode="contain"
             />
           </View>
-          <Text style={styles.brandName}>UP Empresas</Text>
-          <Text style={styles.brandSub}>Painel do Restaurante</Text>
+          <Text style={styles.tagline}>Painel do Restaurante</Text>
+          <Text style={styles.taglineSub}>Gerencie pedidos, cardápio e muito mais</Text>
         </View>
 
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Entrar</Text>
+        {/* ── CARD BRANCO ── */}
+        <ScrollView
+          style={styles.card}
+          contentContainerStyle={[styles.cardContent, { paddingBottom: insets.bottom + 32 }]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <Text style={styles.title}>Entrar na sua conta</Text>
+          <Text style={styles.subtitle}>Acesse o painel do seu restaurante</Text>
 
           {error ? (
             <View style={styles.errorBox}>
+              <MaterialIcons name="error-outline" size={16} color={C.error} />
               <Text style={styles.errorText}>{error}</Text>
             </View>
           ) : null}
 
-          <View style={styles.inputWrapper}>
-            <Text style={styles.inputLabel}>Email</Text>
-            <View style={[styles.inputField, email.length > 0 && styles.inputActive]}>
-              <TextInput
-                style={styles.textInput}
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                placeholder="seu@email.com"
-                placeholderTextColor={L.textMuted}
-              />
-            </View>
-          </View>
-
-          <View style={styles.inputWrapper}>
-            <Text style={styles.inputLabel}>Senha</Text>
-            <PasswordField value={password} onChangeText={setPassword} />
-          </View>
-
-          <Button
-            label="Entrar"
-            onPress={handleLogin}
-            loading={loading}
-            style={styles.loginBtn}
+          <Field
+            label="E-mail"
+            icon="email"
+            value={email}
+            onChangeText={setEmail}
+            placeholder="restaurante@email.com"
+            keyboard="email-address"
           />
-        </View>
+          <Field
+            label="Senha"
+            icon="lock"
+            value={password}
+            onChangeText={setPassword}
+            placeholder="••••••••"
+            secure
+          />
 
-        <View style={styles.footer}>
-          <Text style={styles.footerText}>Ainda não tem conta? </Text>
-          <Pressable onPress={() => router.push('/register')} hitSlop={8}>
-            <Text style={styles.footerLink}>Cadastre seu restaurante</Text>
+          <Animated.View style={{ transform: [{ scale: btnScale }], marginTop: 8 }}>
+            <Pressable
+              style={[styles.loginBtn, loading && { opacity: 0.75 }]}
+              onPress={handleLogin}
+              onPressIn={pressIn}
+              onPressOut={pressOut}
+              disabled={loading}
+            >
+              {loading ? (
+                <Text style={styles.loginBtnText}>Entrando…</Text>
+              ) : (
+                <>
+                  <MaterialIcons name="storefront" size={18} color="#fff" style={{ marginRight: 8 }} />
+                  <Text style={styles.loginBtnText}>Entrar no Painel</Text>
+                </>
+              )}
+            </Pressable>
+          </Animated.View>
+
+          <View style={styles.divider}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>ou</Text>
+            <View style={styles.dividerLine} />
+          </View>
+
+          <Pressable style={styles.registerBtn} onPress={() => router.push('/register')}>
+            <MaterialIcons name="add-business" size={18} color={C.primary} />
+            <Text style={styles.registerBtnText}>Cadastrar meu restaurante</Text>
           </Pressable>
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </View>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: L.bg },
-  container: { flex: 1, backgroundColor: L.bg },
-  content: {
-    flexGrow: 1,
-    paddingHorizontal: Spacing.lg,
-    paddingTop: 60,
-    paddingBottom: Spacing.xl,
-    justifyContent: 'center',
+  topSection: {
+    alignItems: 'center',
+    paddingHorizontal: 24,
+    paddingBottom: 40,
+    backgroundColor: C.primary,
   },
-  header: { alignItems: 'center', marginBottom: Spacing.xl },
-  logoWrapper: {
-    width: 100,
-    height: 100,
-    borderRadius: 26,
-    backgroundColor: '#F8F8F8',
+  logoRing: {
+    width: 96,
+    height: 96,
+    borderRadius: 28,
+    backgroundColor: 'rgba(255,255,255,0.2)',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 3,
-    marginBottom: Spacing.md,
-    overflow: 'hidden',
+    marginBottom: 16,
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.35)',
   },
-  logo: { width: 82, height: 82 },
-  brandName: {
-    fontSize: 24,
-    fontWeight: FontWeight.bold,
-    color: '#1A1A1A',
+  logo: { width: 74, height: 74, borderRadius: 18 },
+  tagline: {
+    color: '#FFFFFF',
+    fontSize: 22,
+    fontWeight: '800',
+    letterSpacing: 0.2,
+    textAlign: 'center',
+  },
+  taglineSub: {
+    color: 'rgba(255,255,255,0.78)',
+    fontSize: 13,
+    marginTop: 5,
+    textAlign: 'center',
+    letterSpacing: 0.1,
+  },
+
+  card: {
+    flex: 1,
+    backgroundColor: C.bg,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    marginTop: -4,
+  },
+  cardContent: {
+    paddingHorizontal: 24,
+    paddingTop: 32,
+  },
+  title: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: C.text,
+    marginBottom: 4,
+  },
+  subtitle: {
+    fontSize: 14,
+    color: C.textSub,
+    marginBottom: 24,
+  },
+
+  errorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: C.errorBg,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 16,
+    borderLeftWidth: 3,
+    borderLeftColor: C.error,
+  },
+  errorText: { color: C.error, fontSize: 13, flex: 1 },
+
+  loginBtn: {
+    backgroundColor: C.primary,
+    borderRadius: 16,
+    height: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: C.primaryDark,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    elevation: 6,
+  },
+  loginBtnText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '700',
     letterSpacing: 0.3,
   },
-  brandSub: {
-    fontSize: FontSize.sm,
-    color: '#888888',
-    marginTop: 4,
-  },
-  card: {
-    backgroundColor: L.bg,
-    borderRadius: 24,
-    padding: Spacing.lg,
-    borderWidth: 1,
-    borderColor: L.border,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 3,
-    marginBottom: Spacing.lg,
-  },
-  cardTitle: {
-    color: L.text,
-    fontSize: FontSize.xxl,
-    fontWeight: FontWeight.bold,
-    marginBottom: Spacing.lg,
-  },
-  errorBox: {
-    backgroundColor: L.errorBg,
-    borderRadius: Radius.md,
-    padding: Spacing.md,
-    marginBottom: Spacing.md,
-    borderWidth: 1,
-    borderColor: L.errorBorder,
-  },
-  errorText: { color: L.error, fontSize: FontSize.sm, textAlign: 'center' },
-  inputWrapper: { marginBottom: Spacing.md },
-  inputLabel: {
-    color: L.textSecondary,
-    fontSize: FontSize.sm,
-    fontWeight: FontWeight.medium,
-    marginBottom: 6,
-  },
-  inputField: {
-    backgroundColor: L.surface,
-    borderRadius: Radius.md,
-    borderWidth: 1.5,
-    borderColor: L.border,
-    minHeight: 52,
-    paddingHorizontal: Spacing.md,
-    justifyContent: 'center',
-  },
-  inputActive: { borderColor: L.primary },
-  rowField: { flexDirection: 'row', alignItems: 'center' },
-  textInput: {
-    color: L.text,
-    fontSize: FontSize.md,
-    paddingVertical: Spacing.sm,
-    includeFontPadding: false,
-  },
-  eyeBtn: { padding: 4 },
-  loginBtn: { marginTop: Spacing.xs },
-  footer: {
+
+  divider: {
     flexDirection: 'row',
-    justifyContent: 'center',
     alignItems: 'center',
-    flexWrap: 'wrap',
+    marginVertical: 24,
+    gap: 10,
   },
-  footerText: { color: L.textSecondary, fontSize: FontSize.sm },
-  footerLink: { color: L.primary, fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
+  dividerLine: { flex: 1, height: 1, backgroundColor: C.border },
+  dividerText: { color: C.textMuted, fontSize: 13 },
+
+  registerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: C.primary + '40',
+    height: 52,
+    backgroundColor: '#FFF8F5',
+  },
+  registerBtnText: {
+    color: C.primary,
+    fontSize: 15,
+    fontWeight: '700',
+  },
 });
